@@ -1,0 +1,4 @@
+sansbook/repository/
+__pycache__/
+*.pyc
+.DS_Store

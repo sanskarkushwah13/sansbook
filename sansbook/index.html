@@ -3,11 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SansBook - Legal Ebook Platform</title>
-    <link rel="stylesheet" href="styles.css" />
+    <title>SansBook - Universal Online Library & Repository</title>
+    <link rel="stylesheet" href="styles.css?v=3" />
   </head>
   <body>
-    <div id="toast" class="toast" role="status"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <div class="app-shell">
       <aside class="sidebar">
@@ -19,60 +19,52 @@
           </span>
         </a>
 
-        <nav class="nav">
-          <a class="nav-link active" href="#home" data-view="home">Home</a>
+        <nav class="nav" aria-label="Main navigation">
+          <a class="nav-link active" href="#home" data-view="home">Home Library</a>
+          <a class="nav-link" href="#guest" data-view="guest">Guest Page</a>
           <a class="nav-link" href="#library" data-view="library">My Library</a>
-          <a class="nav-link" href="#reader" data-view="reader">Reader</a>
-          <a class="nav-link" href="#author" data-view="author">Author</a>
-          <a class="nav-link" href="#dashboard" data-view="dashboard">Dashboard</a>
-          <a class="nav-link" href="#admin" data-view="admin">Admin</a>
-          <a class="nav-link" href="#legal" data-view="legal">Legal</a>
-          <a class="nav-link" href="#ai" data-view="ai">AI </a>
-          <a class="nav-link" href="technology.html" data-view="technology">Technology</a>
+          <a class="nav-link" href="#reader" data-view="reader">Universal Reader</a>
+          <a class="nav-link" href="#author" data-view="author">Author &amp; Repo</a>
+          <a class="nav-link" href="#admin" data-view="admin">Admin Console</a>
+          <a class="nav-link" href="#login" data-view="login">Login / Accounts</a>
+          <a class="nav-link" href="#legal" data-view="legal">Legal &amp; DMCA</a>
         </nav>
 
         <div class="sidebar-note">
-          <strong>Legal only</strong>
-          <span>Public domain, owned, or licensed books only. </span>
+          <strong>Read Everything Here</strong>
+          <span>PDF, PPTX slides, EPUB, DOCX, TXT, MD &amp; HTML open right inside SansBook.</span>
         </div>
-
       </aside>
 
       <main class="main">
         <header class="topbar">
           <div>
-            <p class="eyebrow">SansBook MVP</p>
+            <p class="eyebrow">SansBook Universal Library</p>
             <h1 id="pageTitle">SansBook Library</h1>
           </div>
-          <div class="topbar-tools">
-            <label class="search-box">
-              <span class="sr-only">Search books</span>
-              <input id="globalSearchInput" type="search" placeholder="Search books, authors, text..." autocomplete="off" />
-            </label>
-            <select id="categoryFilter" class="topbar-filter">
-              <option value="all">All categories</option>
-            </select>
-          </div>
           <div class="account-box">
-            <button id="themeToggleBtn" class="secondary icon-btn" type="button" title="Toggle dark mode" aria-label="Toggle dark mode">☀</button>
-            <span id="accountLabel">Guest reader</span>
+            <span id="accountLabel">Guest - guest</span>
+            <button id="guestQuickBtn" class="secondary compact" type="button">Guest Mode</button>
             <button id="openAuthBtn" type="button">Login</button>
             <button id="logoutBtn" class="secondary hidden" type="button">Logout</button>
           </div>
         </header>
 
+        <!-- HOME VIEW -->
         <section id="homeView" class="view active">
           <div class="hero">
             <div class="hero-copy">
-              <p class="eyebrow">Read and publish legally</p>
-              <h2>Your own ebook library and author marketplace.</h2>
+              <p class="eyebrow">Read &amp; publish in one place</p>
+              <h2>Your complete online library, author repository &amp; universal reader.</h2>
               <p>
-                SansBook now includes auth, user-specific libraries, author upload,
-                admin approval, storage-ready uploads, legal reports, and a better reader.
+                Upload books, PDFs, PPTX presentations, EPUBs, or DOCX files — SansBook
+                automatically classifies each file into your repository folder and opens
+                everything natively right on this site.
               </p>
               <div class="hero-actions">
-                <button id="browseBtn" type="button">Browse Books</button>
-                <button id="openAuthorBtn" class="secondary" type="button">Upload Book</button>
+                <button id="browseBtn" type="button">Browse Catalog</button>
+                <button id="openAuthorBtn" class="secondary" type="button">Upload to Repository</button>
+                <button class="secondary" data-go="guest" type="button">Guest Lounge</button>
               </div>
             </div>
             <div class="hero-art" aria-hidden="true">
@@ -80,84 +72,281 @@
               <div class="book-stack two"></div>
               <div class="book-stack three"></div>
               <div class="reading-card">
-                <span>SansBook</span>
+                <span>SansBook Shelf</span>
                 <strong id="heroShelfCount">0 saved</strong>
-                <small>Separate shelf for each user</small>
+                <small id="heroRepoBadge">5 public titles ready</small>
               </div>
             </div>
           </div>
 
-          <section id="continueSection" class="continue-section hidden" aria-label="Continue reading">
-            <div class="section-heading">
-              <h2>Continue Reading</h2>
-              <span id="continueCount">0 in progress</span>
+          <div id="continueReadingBar" class="continue-bar hidden">
+            <div>
+              <span class="eyebrow">Continue Reading</span>
+              <strong id="continueTitle">Book Title</strong>
+              <small id="continueMeta">Page 1 - 0% complete</small>
             </div>
-            <div id="continueGrid" class="continue-grid"></div>
+            <button id="continueReadBtn" type="button">Resume Reading</button>
+          </div>
+
+          <section class="toolbar" aria-label="Book filters">
+            <input id="searchInput" type="search" placeholder="Search books, slides, authors, categories, tags..." />
+            <select id="categoryFilter" aria-label="Filter by category">
+              <option value="all">All categories</option>
+            </select>
+            <select id="sortFilter" aria-label="Sort books">
+              <option value="featured">Sort: Featured</option>
+              <option value="rating">Sort: Highest Rated</option>
+              <option value="views">Sort: Most Viewed</option>
+              <option value="downloads">Sort: Most Downloaded</option>
+              <option value="title">Sort: Title A-Z</option>
+            </select>
           </section>
 
-          <section class="reading-section" aria-label="PDF reading section">
-            <div class="section-heading">
-              <h2>Reading Section</h2>
-              <span id="pdfReaderLabel">PDF book preview</span>
-            </div>
-            <div class="pdf-reading-panel">
-              <div class="pdf-reading-copy">
-                <p class="eyebrow">Available now</p>
-                <h3 id="pdfReaderTitle">Choose a PDF book</h3>
-                <p id="pdfReaderMeta">Open a legal PDF from your library to read it here.</p>
-                <div class="button-row">
-                  <button id="openPdfBookBtn" type="button">Open in Reader</button>
-                </div>
-              </div>
-              <div class="pdf-reader-frame">
-                <iframe id="pdfBookFrame" title="PDF reading section" src=""></iframe>
-              </div>
-            </div>
-          </section>
-
-          <section class="toolbar hidden" aria-hidden="true">
-            <input id="searchInput" type="search" hidden tabindex="-1" />
-          </section>
+          <div id="categoryChips" class="chip-row" aria-label="Quick categories"></div>
 
           <section>
             <div class="section-heading">
-              <h2>Approved Books</h2>
+              <h2>Approved Library Catalog</h2>
               <span id="bookCount">0 books</span>
             </div>
             <div id="bookGrid" class="book-grid"></div>
+            <div id="emptyHome" class="empty-state hidden">
+              <h3>No matching books</h3>
+              <p>Try a different search term or clear your category filter.</p>
+              <button id="clearFiltersBtn" class="secondary" type="button">Clear Filters</button>
+            </div>
           </section>
         </section>
 
+        <!-- GUEST PAGE -->
+        <section id="guestView" class="view">
+          <div class="guest-banner admin-panel">
+            <div>
+              <p class="eyebrow">Guest Account &amp; Open Reading Room</p>
+              <h2>Welcome to SansBook Guest Lounge</h2>
+              <p class="form-note">
+                Using the <strong>Guest Account</strong> (<code>guest@sansbook.local</code>), you can immediately explore
+                approved public-domain books, PDFs, PPTX slide decks, and EPUBs inside the Universal Reader without creating an account.
+                Sign up as a <strong>Reader</strong> or <strong>Author</strong> anytime to unlock permanent shelves and your own Author Repository.
+              </p>
+            </div>
+            <div class="button-row">
+              <button id="activateGuestBtn" type="button">Activate Guest Account</button>
+              <button class="secondary" data-go="login" type="button">Create Reader / Author Account</button>
+            </div>
+          </div>
+
+          <div class="role-cards-grid">
+            <article class="admin-panel role-info-card">
+              <span class="badge badge-approved">Guest Account</span>
+              <h3>Browse &amp; Read Free</h3>
+              <ul class="rules compact-rules">
+                <li>Read all approved books, PDFs, PPTX slides, EPUB &amp; DOCX right on site.</li>
+                <li>Use themes (Paper, Sepia, Night), Text-to-Speech, and in-book search.</li>
+                <li>Browser-local bookmarks, highlights, and reading progress.</li>
+              </ul>
+            </article>
+            <article class="admin-panel role-info-card">
+              <span class="badge badge-pending">Author Account</span>
+              <h3>Publish &amp; Own Repository</h3>
+              <ul class="rules compact-rules">
+                <li>Personal repository folders organized by section &amp; file type.</li>
+                <li>Smart auto-routing for PPTX, PDF, EPUB, DOCX, TXT, MD &amp; HTML.</li>
+                <li>Track views, downloads, and submission approval status.</li>
+              </ul>
+            </article>
+            <article class="admin-panel role-info-card">
+              <span class="badge badge-info">Admin Account</span>
+              <h3>Moderate &amp; Curate</h3>
+              <ul class="rules compact-rules">
+                <li>Preview submitted files directly in Reader before approving.</li>
+                <li>Inspect all author repositories and manage user roles.</li>
+                <li>Handle DMCA / copyright reports and takedowns.</li>
+              </ul>
+            </article>
+          </div>
+
+          <div class="section-heading">
+            <h2>Instant Guest Reading Picks</h2>
+            <span id="guestCatalogCount">0 books</span>
+          </div>
+          <div id="guestGrid" class="book-grid"></div>
+        </section>
+
+        <!-- LOGIN & ACCOUNTS PAGE -->
+        <section id="loginView" class="view">
+          <div class="admin-layout">
+            <div class="admin-panel">
+              <div class="section-heading">
+                <h2>Sign In or Create Account</h2>
+                <span id="authModeBadge">Local / Supabase</span>
+              </div>
+
+              <div class="chip-row" role="tablist">
+                <button id="tabLoginBtn" class="chip active" type="button">Sign In</button>
+                <button id="tabSignupBtn" class="chip" type="button">Create Account</button>
+              </div>
+
+              <form id="authForm">
+                <label id="authNameWrap" class="hidden">
+                  Full / Display Name (Author Pen Name)
+                  <input id="authName" type="text" placeholder="e.g. Sanskar Kushwah" />
+                </label>
+                <label>
+                  Email Address
+                  <input id="authEmail" type="email" required placeholder="you@example.com" />
+                </label>
+                <label>
+                  Password
+                  <input id="authPassword" type="password" required minlength="6" placeholder="Minimum 6 characters" />
+                </label>
+                <label id="authRoleWrap" class="hidden">
+                  Account Role
+                  <select id="authRole">
+                    <option value="reader">Reader (Library, Shelves, Reviews)</option>
+                    <option value="author">Author (Publish Books + Personal Repository)</option>
+                  </select>
+                </label>
+                <div class="button-row">
+                  <button id="loginSubmitBtn" type="submit">Sign In</button>
+                  <button id="signupSubmitBtn" class="hidden" type="button">Create Account</button>
+                </div>
+                <p class="form-note">
+                  In Local mode, accounts and repositories persist in your browser (and disk folders if running <code>server.py</code>).
+                  When Supabase is configured in <code>config.js</code>, real cloud auth is used.
+                </p>
+              </form>
+
+              <div class="demo-accounts-box">
+                <h3>Quick Demo Accounts (1-Click Sign In)</h3>
+                <div class="demo-grid">
+                  <button class="secondary" type="button" data-demo-role="guest">
+                    <strong>Guest Account</strong>
+                    <small>guest@sansbook.local</small>
+                  </button>
+                  <button class="secondary" type="button" data-demo-role="reader">
+                    <strong>Demo Reader</strong>
+                    <small>reader@sansbook.local</small>
+                  </button>
+                  <button class="secondary" type="button" data-demo-role="author">
+                    <strong>Demo Author</strong>
+                    <small>author@sansbook.local</small>
+                  </button>
+                  <button class="secondary" type="button" data-demo-role="admin">
+                    <strong>Demo Admin</strong>
+                    <small>admin@sansbook.local</small>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="admin-panel writeup-panel">
+              <div class="section-heading">
+                <h2>Account &amp; Author Rights Write-Up</h2>
+                <span>Guidelines</span>
+              </div>
+              <div class="writeup-block">
+                <h3>For Authors &amp; Creators</h3>
+                <p>
+                  Every Author gets a structured personal repository (<code>repository/authors/&lt;your-name&gt;/</code>).
+                  When you upload a book, slide deck, or study guide, SansBook inspects the file format and topic to route it into
+                  the right section folder automatically.
+                </p>
+                <ul class="rules compact-rules">
+                  <li><strong>Rights &amp; Ownership:</strong> You must own copyright, hold a publishing license, or submit verified public-domain material.</li>
+                  <li><strong>Attribution &amp; Integrity:</strong> Your author name and license declaration stay attached to every file in your repository.</li>
+                  <li><strong>Moderation Flow:</strong> New submissions enter <em>Pending Review</em> until an Admin approves them for the public catalog.</li>
+                </ul>
+              </div>
+              <div class="writeup-block">
+                <h3>For Readers &amp; Guests</h3>
+                <p>
+                  Read PDFs, PPTX presentations, EPUB books, DOCX documents, and TXT/Markdown notes directly inside SansBook's
+                  built-in Universal Reader without downloading external apps.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- MY LIBRARY VIEW -->
         <section id="libraryView" class="view">
+          <div class="library-overview">
+            <div class="stats-grid library-stats">
+              <div>
+                <strong id="libStatSaved">0</strong>
+                <span>Saved</span>
+              </div>
+              <div>
+                <strong id="libStatReading">0</strong>
+                <span>Reading</span>
+              </div>
+              <div>
+                <strong id="libStatFinished">0</strong>
+                <span>Finished</span>
+              </div>
+              <div>
+                <strong id="libStatNotes">0</strong>
+                <span>Annotations</span>
+              </div>
+            </div>
+            <div class="goal-card">
+              <div class="goal-head">
+                <strong id="goalLabel">Reading Goal: 0 / 5 books</strong>
+                <button id="editGoalBtn" class="secondary compact" type="button">Set Goal</button>
+              </div>
+              <div class="progress-track">
+                <div id="goalBar" class="progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
           <div class="section-heading">
             <h2>My Library</h2>
             <span id="libraryCount">0 saved</span>
           </div>
-          <p id="librarySearchHint" class="search-hint hidden"></p>
+
+          <div id="shelfTabs" class="chip-row" role="tablist" aria-label="Library shelves">
+            <button class="chip active" type="button" data-shelf="all">All</button>
+            <button class="chip" type="button" data-shelf="reading">Currently Reading</button>
+            <button class="chip" type="button" data-shelf="want">Want to Read</button>
+            <button class="chip" type="button" data-shelf="finished">Finished</button>
+          </div>
+
           <div id="libraryGrid" class="book-grid"></div>
           <div id="emptyLibrary" class="empty-state">
-            <h3>No books yet</h3>
-            <p>Add approved books from Home and they will appear here.</p>
+            <h3>No books on this shelf</h3>
+            <p>Add approved books from Home and organize them into your reading shelves.</p>
             <button class="secondary" data-go="home" type="button">Go to Home</button>
           </div>
         </section>
 
+        <!-- UNIVERSAL READER VIEW -->
         <section id="readerView" class="view">
-          <div class="reader-shell">
+          <div id="readerShell" class="reader-shell">
             <div class="reader-header">
-              <div>
-                <p class="eyebrow">Reader</p>
-                <h2 id="readerTitle">Choose a book</h2>
-                <span id="readerMeta"></span>
-                <div class="progress-track" aria-hidden="true">
-                  <div id="readerProgressBar" class="progress-fill"></div>
+              <div class="reader-title-wrap">
+                <p class="eyebrow" id="readerFormatBadge">Universal Reader</p>
+                <h2 id="readerTitle">Choose a book or document</h2>
+                <span id="readerMeta">Supports PDF, PPTX slides, EPUB, DOCX, TXT, Markdown &amp; HTML</span>
+                <div class="progress-track reader-progress-track">
+                  <div id="readerProgressBar" class="progress-fill" style="width: 0%"></div>
                 </div>
               </div>
               <div class="reader-controls">
                 <button id="prevPageBtn" class="secondary" type="button">Prev</button>
                 <button id="nextPageBtn" class="secondary" type="button">Next</button>
-                <button id="decreaseFontBtn" type="button" title="Decrease font">A-</button>
-                <button id="increaseFontBtn" type="button" title="Increase font">A+</button>
+                <button id="decreaseFontBtn" class="secondary" type="button" title="Decrease font">A-</button>
+                <button id="increaseFontBtn" class="secondary" type="button" title="Increase font">A+</button>
+                <select id="readerThemeSelect" aria-label="Reader theme" title="Reader theme">
+                  <option value="paper">Paper</option>
+                  <option value="sepia">Sepia</option>
+                  <option value="dark">Night</option>
+                </select>
+                <button id="ttsBtn" class="secondary" type="button">Listen</button>
+                <button id="fullscreenBtn" class="secondary" type="button">Fullscreen</button>
+                <button id="readerSaveBtn" class="secondary" type="button">Add to Library</button>
+                <button id="readerDownloadBtn" class="secondary" type="button">Download</button>
                 <button id="bookmarkBtn" type="button">Bookmark</button>
                 <button id="highlightBtn" type="button">Highlight</button>
                 <button id="saveProgressBtn" type="button">Save</button>
@@ -165,165 +354,243 @@
             </div>
             <div class="reader-layout">
               <aside class="reader-side">
-                <div class="reader-search">
-                  <label>
-                    Search in book
-                    <input id="readerSearchInput" type="search" placeholder="Find text in this book..." autocomplete="off" />
-                  </label>
-                  <div id="readerSearchNav" class="reader-search-nav hidden">
-                    <span id="readerSearchCount">0 matches</span>
-                    <button id="readerSearchPrev" class="secondary compact" type="button">Prev</button>
-                    <button id="readerSearchNext" class="secondary compact" type="button">Next</button>
-                    <button id="readerSearchClear" class="secondary compact" type="button">Clear</button>
-                  </div>
-                </div>
-                <h3>Chapters</h3>
+                <h3>Find in Document</h3>
+                <input id="readerSearchInput" type="search" placeholder="Search chapters or slides..." />
+                <div id="readerSearchResults" class="list compact-list"></div>
+
+                <h3>Chapters / Slides</h3>
                 <div id="chapterList" class="list"></div>
+
                 <h3>Bookmarks</h3>
                 <div id="bookmarkList" class="list"></div>
+
+                <h3>Highlights</h3>
+                <div id="highlightList" class="list"></div>
+
                 <h3>Notes</h3>
                 <form id="noteForm" class="mini-form">
-                  <textarea id="noteText" rows="4" placeholder="Write a note"></textarea>
+                  <textarea id="noteText" rows="3" placeholder="Write a note for this page/slide"></textarea>
                   <button type="submit">Add Note</button>
                 </form>
                 <div id="noteList" class="list"></div>
-                <div class="summary-panel">
-                  <div class="summary-heading">
-                    <h3>AI Summary</h3>
-                    <button id="generateSummaryBtn" class="secondary compact" type="button">Generate summary</button>
-                  </div>
-                  <div id="summaryBox" class="summary-box">
-                    <p>Click "Generate summary" to see a short overview of the current chapter.</p>
-                  </div>
-                </div>
               </aside>
-
-              <div id="readerPane" class="reader-pane">
+              <div id="readerPane" class="reader-pane theme-paper">
                 <div class="empty-state">
-                  <h3>Select a book</h3>
-                  <p>Open any saved book from your library to start reading.</p>
+                  <h3>Select a book, PDF, or presentation</h3>
+                  <p>Open any item from Home, Guest Page, My Library, or your Author Repository to read right here.</p>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
+        <!-- AUTHOR STUDIO & REPOSITORY VIEW -->
         <section id="authorView" class="view">
-          <div class="admin-layout">
-            <form id="bookForm" class="admin-panel">
-              <div class="section-heading">
-                <h2>Author Upload</h2>
-                <span>Needs approval</span>
+          <div id="authorGate" class="empty-state hidden">
+            <h3>Author Account Required</h3>
+            <p>Login or switch to an Author account to access your personal Repository and Smart File Uploader.</p>
+            <div class="button-row">
+              <button id="authorLoginBtn" type="button">Go to Login Page</button>
+              <button id="makeAuthorBtn" class="secondary" type="button">Switch to Demo Author</button>
+            </div>
+          </div>
+
+          <div id="authorContent" class="admin-stack">
+            <div class="admin-layout">
+              <form id="bookForm" class="admin-panel">
+                <div class="section-heading">
+                  <h2 id="bookFormHeading">Smart Author Upload</h2>
+                  <span>Auto-sorted to Repository</span>
+                </div>
+
+                <div id="dropZone" class="drop-zone">
+                  <input id="bookFile" type="file" accept=".pdf,.epub,.pptx,.ppt,.docx,.doc,.txt,.md,.html,.csv,.json" />
+                  <div>
+                    <strong>Drop or select any file (.pdf, .pptx, .epub, .docx, .txt, .md, .html)</strong>
+                    <small>SansBook automatically detects file type, extracts slides/chapters, suggests section, and routes to your folder.</small>
+                  </div>
+                </div>
+
+                <div id="autoDetectBox" class="auto-detect hidden">
+                  <strong>Smart Detection Result</strong>
+                  <span id="autoDetectSummary">Waiting for file...</span>
+                </div>
+
+                <div class="form-row-2">
+                  <label>
+                    Book / File Title
+                    <input id="bookTitle" type="text" required placeholder="Auto-filled from file or enter title" />
+                  </label>
+                  <label>
+                    Author Name
+                    <input id="bookAuthor" type="text" required placeholder="Author name" />
+                  </label>
+                </div>
+
+                <div class="form-row-2">
+                  <label>
+                    Section / Category (Auto-detected)
+                    <input id="bookCategory" type="text" required placeholder="Presentations, Poetry, Programming & Tech..." />
+                  </label>
+                  <label>
+                    Target Repository Folder
+                    <input id="bookFolder" type="text" placeholder="repository/authors/name/section/type" />
+                  </label>
+                </div>
+
+                <div class="form-row-2">
+                  <label>
+                    License / Rights Type
+                    <select id="bookLicense">
+                      <option value="Original Work (Owned)">Original Work (I own copyright)</option>
+                      <option value="Public Domain">Public Domain</option>
+                      <option value="Creative Commons (CC-BY)">Creative Commons (CC-BY)</option>
+                      <option value="Licensed Distribution">Licensed Distribution</option>
+                    </select>
+                  </label>
+                  <label>
+                    Tags (comma separated)
+                    <input id="bookTags" type="text" placeholder="slides, notes, python, classic" />
+                  </label>
+                </div>
+
+                <label>
+                  Language / Edition Year
+                  <input id="bookLanguage" type="text" placeholder="English, 2026" />
+                </label>
+
+                <label>
+                  Description
+                  <textarea id="bookDescription" rows="3" required placeholder="Short summary of your book, notes, or slides"></textarea>
+                </label>
+
+                <label>
+                  Book Text / Extracted Chapters (optional if uploading a file; separate chapters with "---")
+                  <textarea id="bookContentText" rows="5" placeholder="Paste text here or let SansBook auto-extract from your uploaded file."></textarea>
+                </label>
+
+                <label class="check-row">
+                  <input id="rightsCheck" type="checkbox" required />
+                  <span>I confirm I hold legal publishing rights or permission under the selected license.</span>
+                </label>
+
+                <div class="button-row">
+                  <button id="bookSubmitBtn" type="submit">Upload &amp; Route to Folder</button>
+                  <button id="cancelEditBtn" class="secondary hidden" type="button">Cancel Edit</button>
+                </div>
+              </form>
+
+              <div class="admin-panel writeup-panel">
+                <div class="section-heading">
+                  <h2>Author Repository Guide</h2>
+                  <span id="authorRepoRootLabel">repository/authors/</span>
+                </div>
+                <p class="form-note">
+                  Every file you upload is automatically placed inside your author folder and organized into section &amp; format subfolders:
+                </p>
+                <pre class="folder-preview">repository/
+└── authors/
+    └── &lt;your-author-slug&gt;/
+        ├── presentations/presentations/  (.pptx slides)
+        ├── pdf-library/pdfs/             (.pdf books)
+        ├── programming-tech/ebooks/      (.epub)
+        └── study-notes/notes-text/       (.txt, .md)</pre>
+                <h3>My Uploaded Books (<span id="authorBookCount">0</span>)</h3>
+                <div id="authorBooks" class="stack-list"></div>
               </div>
-              <label>
-                Title
-                <input id="bookTitle" type="text" required placeholder="Book title" />
-              </label>
-              <label>
-                Author
-                <input id="bookAuthor" type="text" required placeholder="Author name" />
-              </label>
-              <label>
-                Category
-                <input id="bookCategory" type="text" required placeholder="Fiction, Poetry, Study..." />
-              </label>
-              <label>
-                Description
-                <textarea id="bookDescription" rows="4" required placeholder="Short book description"></textarea>
-              </label>
-              <label>
-                Book file
-                <input id="bookFile" type="file" accept=".pdf,.epub,.txt" />
-              </label>
-              <label class="check-row">
-                <input id="rightsCheck" type="checkbox" required />
-                <span>I own rights to this book or have permission to publish it.</span>
-              </label>
-              <button type="submit">Submit for Approval</button>
-              <p class="form-note">
-                With Supabase configured, files upload to the <strong>ebooks</strong>
-                storage bucket and book records are saved to the database.
-              </p>
-            </form>
+            </div>
+
             <div class="admin-panel">
               <div class="section-heading">
-                <h2>My Uploaded Books</h2>
-                <span id="authorBookCount">0 books</span>
+                <h2>My Repository Folder Explorer</h2>
+                <span id="authorFolderCount">0 folders</span>
               </div>
-              <div id="authorBooks" class="stack-list"></div>
+              <div id="authorRepoTree" class="repo-tree"></div>
             </div>
           </div>
         </section>
 
-        <section id="dashboardView" class="view">
-          <div class="admin-layout">
-            <div class="admin-panel">
-              <div class="section-heading">
-                <h2>Admin Dashboard</h2>
-                <span>Overview</span>
-              </div>
-              <div class="stats-grid">
-                <div>
-                  <strong id="dashboardBooks">0</strong>
-                  <span>Total books</span>
-                </div>
-                <div>
-                  <strong id="dashboardSaved">0</strong>
-                  <span>Saved items</span>
-                </div>
-                <div>
-                  <strong id="dashboardReports">0</strong>
-                  <span>Reports</span>
-                </div>
-                <div>
-                  <strong id="dashboardPendingCount">0</strong>
-                  <span>Pending reviews</span>
-                </div>
-              </div>
-            </div>
-            <div class="admin-panel">
-              <div class="section-heading">
-                <h2>Pending book reviews</h2>
-                <span>Items awaiting approval</span>
-              </div>
-              <div id="dashboardPending" class="stack-list"></div>
-            </div>
-          </div>
-        </section>
+        <!-- ADMIN CONSOLE VIEW -->
         <section id="adminView" class="view">
-          <div class="admin-layout">
-            <div class="admin-panel">
-              <div class="section-heading">
-                <h2>Approval Queue</h2>
-                <span id="pendingCount">0 pending</span>
-              </div>
-              <div id="pendingBooks" class="stack-list"></div>
+          <div id="adminGate" class="empty-state hidden">
+            <h3>Admin Access Required</h3>
+            <p>Only Administrators can approve pending uploads, inspect all repositories, manage roles, and moderate copyright reports.</p>
+            <div class="button-row">
+              <button id="makeAdminBtn" type="button">Switch to Demo Admin</button>
+              <button class="secondary" data-go="login" type="button">Go to Login Page</button>
             </div>
+          </div>
+
+          <div id="adminContent" class="admin-stack">
+            <div class="admin-layout">
+              <div class="admin-panel">
+                <div class="section-heading">
+                  <h2>Approval Queue</h2>
+                  <span id="pendingCount">0 pending</span>
+                </div>
+                <div id="pendingBooks" class="stack-list"></div>
+              </div>
+
+              <div class="admin-panel">
+                <div class="section-heading">
+                  <h2>Platform Stats</h2>
+                  <span id="diskSyncStatus">Local + IndexedDB</span>
+                </div>
+                <div class="stats-grid">
+                  <div>
+                    <strong id="statBooks">0</strong>
+                    <span>Total Books</span>
+                  </div>
+                  <div>
+                    <strong id="statSaved">0</strong>
+                    <span>Saved</span>
+                  </div>
+                  <div>
+                    <strong id="statReports">0</strong>
+                    <span>Open Reports</span>
+                  </div>
+                </div>
+                <button id="resetDemoBtn" class="danger" type="button">Reset Local Demo</button>
+              </div>
+            </div>
+
+            <div class="admin-layout">
+              <div class="admin-panel">
+                <div class="section-heading">
+                  <h2>Reported Books</h2>
+                  <span id="openReportCount">0 open</span>
+                </div>
+                <div id="adminReportList" class="stack-list"></div>
+              </div>
+
+              <div class="admin-panel">
+                <div class="section-heading">
+                  <h2>Registered Accounts &amp; Roles</h2>
+                  <span id="adminUserCount">0 users</span>
+                </div>
+                <div id="adminUserList" class="stack-list"></div>
+              </div>
+            </div>
+
             <div class="admin-panel">
               <div class="section-heading">
-                <h2>Platform Stats</h2>
-                <span>Live/local</span>
+                <h2>All Author Repositories (Folder Browser)</h2>
+                <span id="adminRepoCount">0 folders</span>
               </div>
-              <div class="stats-grid">
-                <div>
-                  <strong id="statBooks">0</strong>
-                  <span>Books</span>
-                </div>
-                <div>
-                  <strong id="statSaved">0</strong>
-                  <span>Saved</span>
-                </div>
-                <div>
-                  <strong id="statReports">0</strong>
-                  <span>Reports</span>
-                </div>
+              <div id="adminRepoTree" class="repo-tree"></div>
+            </div>
+
+            <div class="admin-panel">
+              <div class="section-heading">
+                <h2>Catalog Management</h2>
+                <span id="adminCatalogCount">0 books</span>
               </div>
-              <button id="makeAdminBtn" type="button">Make Me Admin</button>
-              <button id="resetDemoBtn" class="danger" type="button">Reset Local Demo</button>
+              <div id="adminAllBooks" class="stack-list"></div>
             </div>
           </div>
         </section>
 
+        <!-- LEGAL VIEW -->
         <section id="legalView" class="view">
           <div class="admin-layout">
             <form id="reportForm" class="admin-panel">
@@ -351,81 +618,94 @@
                 <span>Required</span>
               </div>
               <ul class="rules">
-                <li>Upload only public domain, owned, or licensed ebooks.</li>
-                <li>Every upload requires rights confirmation.</li>
+                <li>Upload only public domain, owned, or licensed ebooks, PDFs, and presentations.</li>
+                <li>Every upload requires rights confirmation and license declaration.</li>
                 <li>Admin approval is required before public listing.</li>
-                <li>Reported books can be rejected or removed.</li>
-                <li>Use private storage and signed URLs for production.</li>
+                <li>Reported books can be previewed, rejected, or taken down immediately.</li>
+                <li>Use private storage and signed URLs for production deployment.</li>
               </ul>
               <h3>Reports</h3>
               <div id="reportList" class="stack-list"></div>
             </div>
           </div>
         </section>
-
-        <section id="aiView" class="view">
-          <div class="admin-layout">
-            <div class="admin-panel ai-panel">
-              <div class="section-heading">
-                <h2>AI Assistant</h2>
-                <span>Ask questions or summarize your book</span>
-              </div>
-              <label>
-                Ask the assistant
-                <textarea id="aiPromptInput" rows="5" placeholder="Ask to summarize the current chapter, explain a legal term, or recommend a book."></textarea>
-              </label>
-              <div class="button-row">
-                <button id="aiSubmitBtn" type="button">Ask AI</button>
-                <button id="aiClearBtn" class="secondary" type="button">Clear</button>
-              </div>
-              <div id="aiResponse" class="ai-response">
-                <strong>AI response</strong>
-                <p>Type a question and click Ask AI.</p>
-              </div>
-            </div>
-          </div>
-        </section>
       </main>
     </div>
 
-    <dialog id="authDialog" class="modal">
-      <form id="authForm">
+    <dialog id="bookDetailDialog" class="modal modal-wide">
+      <div class="detail-shell">
         <div class="section-heading">
-          <h2>Login or Signup</h2>
-          <button id="closeAuthBtn" class="secondary icon-btn" type="button">X</button>
+          <div>
+            <span id="detailCategory" class="book-category"></span>
+            <h2 id="detailTitle">Book Title</h2>
+          </div>
+          <button id="closeDetailBtn" class="secondary icon-btn" type="button" aria-label="Close">X</button>
         </div>
-        <label>
-          Name
-          <input id="authName" type="text" placeholder="Only needed for signup" />
-        </label>
-        <label>
-          Email
-          <input id="authEmail" type="email" required placeholder="you@example.com" autocomplete="email" />
-        </label>
-        <label>
-          Password
-          <input id="authPassword" type="password" required minlength="6" placeholder="Minimum 6 characters" autocomplete="current-password" />
-        </label>
-        <label>
-          Role
-          <select id="authRole">
-            <option value="reader">Reader</option>
-            <option value="author">Author</option>
-          </select>
-        </label>
-        <div class="button-row">
-          <button id="loginBtn" type="submit">Login</button>
-          <button id="signupBtn" class="secondary" type="button">Signup</button>
+
+        <div class="detail-top">
+          <div id="detailCover" class="cover detail-cover">
+            <span id="detailCoverCat" class="cover-category"></span>
+            <strong id="detailCoverTitle" class="cover-title"></strong>
+          </div>
+          <div class="detail-meta">
+            <p id="detailAuthor" class="detail-author"></p>
+            <p id="detailDescription" class="detail-desc"></p>
+            <div id="detailTags" class="chip-row"></div>
+            <div id="detailStats" class="status-line"></div>
+            <div id="detailFolderPath" class="folder-badge"></div>
+
+            <div class="detail-shelf-row">
+              <label>
+                Shelf
+                <select id="detailShelfSelect">
+                  <option value="">Not in library</option>
+                  <option value="want">Want to Read</option>
+                  <option value="reading">Currently Reading</option>
+                  <option value="finished">Finished</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="button-row">
+              <button id="detailReadBtn" type="button">Read Here</button>
+              <button id="detailDownloadBtn" class="secondary" type="button">Download</button>
+              <button id="detailReportBtn" class="secondary" type="button">Report</button>
+            </div>
+          </div>
         </div>
-        <p class="form-note">
-          Local mode accepts any email and password (6+ chars). Signup or Login both work.
-        </p>
-      </form>
+
+        <div class="detail-reviews">
+          <div class="section-heading">
+            <h3>Ratings &amp; Reviews</h3>
+            <span id="detailRatingSummary">No ratings yet</span>
+          </div>
+          <form id="reviewForm" class="review-form">
+            <div class="form-row-2">
+              <label>
+                Your Rating
+                <select id="reviewRating">
+                  <option value="5">5 Stars - Loved it</option>
+                  <option value="4">4 Stars - Very good</option>
+                  <option value="3">3 Stars - Good</option>
+                  <option value="2">2 Stars - Fair</option>
+                  <option value="1">1 Star - Poor</option>
+                </select>
+              </label>
+              <label>
+                Review
+                <input id="reviewText" type="text" placeholder="Share a short review..." />
+              </label>
+            </div>
+            <button type="submit">Post Review</button>
+          </form>
+          <div id="detailReviewList" class="stack-list"></div>
+        </div>
+      </div>
     </dialog>
 
     <template id="bookCardTemplate">
       <article class="book-card">
-        <div class="cover">
+        <div class="cover" role="button" tabindex="0">
           <span class="cover-category"></span>
           <strong class="cover-title"></strong>
         </div>
@@ -435,17 +715,24 @@
           <p class="book-author"></p>
           <p class="book-description"></p>
           <div class="status-line"></div>
+          <div class="book-progress hidden">
+            <div class="progress-track">
+              <div class="progress-fill"></div>
+            </div>
+          </div>
           <div class="book-actions">
             <button class="add-btn" type="button">Add</button>
             <button class="read-btn secondary" type="button">Read</button>
-            <button class="report-btn secondary" type="button">Report</button>
+            <button class="details-btn secondary" type="button">Details</button>
           </div>
         </div>
       </article>
     </template>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="config.js"></script>
-    <script src="app.js"></script>
+    <script src="config.js?v=4"></script>
+    <script src="parsers.js?v=4"></script>
+    <script src="storage.js?v=4"></script>
+    <script src="app.js?v=4"></script>
   </body>
-  </html>
+</html>

@@ -11,6 +11,11 @@ create table if not exists books (
   title text not null,
   author text not null,
   category text not null,
+  tags text[] not null default '{}',
+  language text not null default '',
+  license text not null default 'Original Work (Owned)',
+  doc_format text not null default 'text',
+  folder_path text not null default 'repository/authors/general',
   description text not null,
   status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
   file_name text,
@@ -26,6 +31,7 @@ create table if not exists books (
 create table if not exists library_items (
   user_id uuid references profiles(id) on delete cascade,
   book_id uuid references books(id) on delete cascade,
+  shelf text not null default 'want' check (shelf in ('want', 'reading', 'finished')),
   created_at timestamptz not null default now(),
   primary key (user_id, book_id)
 );
@@ -75,6 +81,32 @@ create table if not exists reports (
   created_at timestamptz not null default now()
 );
 
+create table if not exists reviews (
+  id uuid primary key default gen_random_uuid(),
+  book_id uuid references books(id) on delete cascade,
+  user_id uuid references profiles(id) on delete cascade,
+  reviewer_name text not null,
+  rating int not null check (rating between 1 and 5),
+  comment text not null default '',
+  created_at timestamptz not null default now(),
+  unique (book_id, user_id)
+);
+
+-- Foreign key & query indexes
+create index if not exists books_owner_id_idx on books (owner_id);
+create index if not exists books_status_idx on books (status);
+create index if not exists library_items_book_id_idx on library_items (book_id);
+create index if not exists reading_progress_book_id_idx on reading_progress (book_id);
+create index if not exists bookmarks_user_book_idx on bookmarks (user_id, book_id);
+create index if not exists bookmarks_book_id_idx on bookmarks (book_id);
+create index if not exists notes_user_book_idx on notes (user_id, book_id);
+create index if not exists notes_book_id_idx on notes (book_id);
+create index if not exists highlights_user_book_idx on highlights (user_id, book_id);
+create index if not exists highlights_book_id_idx on highlights (book_id);
+create index if not exists reports_book_id_idx on reports (book_id);
+create index if not exists reports_reporter_id_idx on reports (reporter_id);
+create index if not exists reviews_user_id_idx on reviews (user_id);
+
 alter table profiles enable row level security;
 alter table books enable row level security;
 alter table library_items enable row level security;
@@ -83,33 +115,104 @@ alter table bookmarks enable row level security;
 alter table notes enable row level security;
 alter table highlights enable row level security;
 alter table reports enable row level security;
+alter table reviews enable row level security;
 
-create policy "profiles read own" on profiles for select using (auth.uid() = id);
-create policy "profiles create own" on profiles for insert with check (auth.uid() = id);
-create policy "profiles update own" on profiles for update using (auth.uid() = id);
+create policy "profiles read own" on profiles
+  for select to authenticated using ((select auth.uid()) = id);
+create policy "profiles create own" on profiles
+  for insert to authenticated with check ((select auth.uid()) = id);
+create policy "profiles update own" on profiles
+  for update to authenticated
+  using ((select auth.uid()) = id)
+  with check ((select auth.uid()) = id);
 
-create policy "approved books are public" on books for select using (status = 'approved' or owner_id = auth.uid());
-create policy "authors create books" on books for insert with check (owner_id = auth.uid() and rights_confirmed = true);
-create policy "owners update own pending books" on books for update using (owner_id = auth.uid());
-create policy "admins update books" on books for update using (
-  exists (select 1 from profiles where profiles.id = auth.uid() and profiles.role = 'admin')
-);
-create policy "admins read all books" on books for select using (
-  exists (select 1 from profiles where profiles.id = auth.uid() and profiles.role = 'admin')
-);
+create policy "approved books are public" on books
+  for select to anon, authenticated
+  using (
+    status = 'approved'
+    or owner_id = (select auth.uid())
+    or exists (select 1 from profiles where profiles.id = (select auth.uid()) and profiles.role = 'admin')
+  );
+create policy "authors create books" on books
+  for insert to authenticated
+  with check (owner_id = (select auth.uid()) and rights_confirmed = true);
+create policy "owners or admins update books" on books
+  for update to authenticated
+  using (
+    owner_id = (select auth.uid())
+    or exists (select 1 from profiles where profiles.id = (select auth.uid()) and profiles.role = 'admin')
+  )
+  with check (
+    owner_id = (select auth.uid())
+    or exists (select 1 from profiles where profiles.id = (select auth.uid()) and profiles.role = 'admin')
+  );
+create policy "owners or admins delete books" on books
+  for delete to authenticated
+  using (
+    owner_id = (select auth.uid())
+    or exists (select 1 from profiles where profiles.id = (select auth.uid()) and profiles.role = 'admin')
+  );
 
-create policy "own library read" on library_items for select using (user_id = auth.uid());
-create policy "own library insert" on library_items for insert with check (user_id = auth.uid());
-create policy "own library delete" on library_items for delete using (user_id = auth.uid());
+create policy "own library all" on library_items
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+create policy "own progress all" on reading_progress
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+create policy "own bookmarks all" on bookmarks
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+create policy "own notes all" on notes
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+create policy "own highlights all" on highlights
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
 
-create policy "own progress all" on reading_progress for all using (user_id = auth.uid()) with check (user_id = auth.uid());
-create policy "own bookmarks all" on bookmarks for all using (user_id = auth.uid()) with check (user_id = auth.uid());
-create policy "own notes all" on notes for all using (user_id = auth.uid()) with check (user_id = auth.uid());
-create policy "own highlights all" on highlights for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "reports can be created" on reports
+  for insert to anon, authenticated
+  with check (length(trim(email)) > 0 and length(trim(reason)) > 0);
+create policy "reporters or admins read reports" on reports
+  for select to authenticated
+  using (
+    reporter_id = (select auth.uid())
+    or exists (select 1 from profiles where profiles.id = (select auth.uid()) and profiles.role = 'admin')
+  );
+create policy "admins update reports" on reports
+  for update to authenticated
+  using (exists (select 1 from profiles where profiles.id = (select auth.uid()) and profiles.role = 'admin'))
+  with check (exists (select 1 from profiles where profiles.id = (select auth.uid()) and profiles.role = 'admin'));
+create policy "admins delete reports" on reports
+  for delete to authenticated
+  using (exists (select 1 from profiles where profiles.id = (select auth.uid()) and profiles.role = 'admin'));
 
-create policy "reports can be created" on reports for insert with check (true);
-create policy "reporters read own" on reports for select using (reporter_id = auth.uid());
+create policy "reviews are public" on reviews
+  for select to anon, authenticated using (true);
+create policy "own reviews write" on reviews
+  for insert to authenticated with check (user_id = (select auth.uid()));
+create policy "own reviews update" on reviews
+  for update to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+create policy "own reviews delete" on reviews
+  for delete to authenticated
+  using (user_id = (select auth.uid()));
 
 -- Storage setup:
--- 1. Create a public Supabase Storage bucket named "ebooks".
--- 2. For stricter production security, make it private and generate signed URLs from a server.
+insert into storage.buckets (id, name, public)
+values ('ebooks', 'ebooks', true)
+on conflict (id) do nothing;
+
+create policy "ebooks public read" on storage.objects
+  for select to anon, authenticated using (bucket_id = 'ebooks');
+create policy "ebooks auth upload" on storage.objects
+  for insert to authenticated with check (bucket_id = 'ebooks');
+create policy "ebooks auth update" on storage.objects
+  for update to authenticated
+  using (bucket_id = 'ebooks')
+  with check (bucket_id = 'ebooks');

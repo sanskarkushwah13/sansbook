@@ -1,30 +1,32 @@
 # SansBook
 
-SansBook is a working legal ebook library MVP.
+SansBook is a legal online ebook library, author repository, and universal document reader.
 
-## Run locally
+## Run locally (with real disk repository folders)
 
-Open `index.html` in your browser. It works immediately in local mode.
+Run the zero-dependency Python server so uploaded files save into real folders under `repository/`:
 
-## Local mode features
+```bash
+python server.py
+```
 
-- Signup/login demo
-- Reader, author, and admin roles
-- Separate library per user
-- Book upload demo
-- Admin approve/reject
-- Reader pages, chapters, bookmarks, highlights, notes, progress
-- Copyright report form
+Then open `http://127.0.0.1:8123` in your browser.
+*(It also works in pure static/browser mode via `index.html` using IndexedDB + `localStorage`.)*
 
-## Supabase setup
+## Features
+
+- **Dedicated Pages & Accounts**:
+  - **Home Library (`#home`)**: Search, category chips, sorting, Continue Reading banner, Book Details modal, ratings & reviews.
+  - **Guest Page (`#guest`) & Guest Account**: Built-in Guest account (`guest@sansbook.local`) for instant reading without signup.
+  - **Login / Accounts (`#login`)**: Full Sign In & Create Account page, 1-click Demo Accounts (Guest, Reader, Author, Admin), and Account & Author Rights write-up.
+  - **Author & Repo (`#author`)**: Smart file upload that auto-detects file format/category and routes uploads into `repository/authors/<author>/<section>/<type>/` with an interactive Folder Explorer.
+  - **Admin Console (`#admin`)**: Approval queue with inline **Preview in Reader**, reported books moderation, Registered Accounts & Roles manager, All Author Repositories folder browser, and Catalog Management.
+  - **Universal Reader (`#reader`)**: Read `.pdf`, `.pptx` slides (with bullets, images & speaker notes), `.epub`, `.docx`, `.txt`, `.md`, `.html`, `.csv`, and `.json` right inside SansBook with Paper/Sepia/Night themes, fullscreen, Text-to-Speech, search, bookmarks, inline highlights, notes, and reading progress.
+  - **Legal & DMCA (`#legal`)**: Copyright report form and publishing rules.
+
+## Supabase setup (optional cloud mode)
 
 1. Create a free Supabase project.
 2. Open the SQL editor and run `supabase-schema.sql`.
 3. Create a Storage bucket named `ebooks`.
-4. Open `config.js`.
-5. Replace `YOUR_SUPABASE_PROJECT_URL` and `YOUR_SUPABASE_ANON_KEY`.
-6. Open `index.html` again.
-
-## Important
-
-This frontend-only version uses the Supabase anon key, which is normal for Supabase browser apps. For a serious production launch, add a server layer for admin-only approval, private signed download URLs, payment webhooks, and stronger copyright moderation.
+4. Open `config.js` and replace `YOUR_SUPABASE_PROJECT_URL` and `YOUR_SUPABASE_ANON_KEY`.

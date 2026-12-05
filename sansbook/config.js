@@ -1,11 +1,10 @@
 window.SANSBOOK_CONFIG = {
-  // Create a free Supabase project, then paste your values here.
-  // Project Settings -> API -> Project URL
-  supabaseUrl: "YOUR_SUPABASE_PROJECT_URL",
+  // Supabase Project URL
+  supabaseUrl: "https://mobpxrkojsfahqnmqloa.supabase.co",
 
-  // Project Settings -> API -> anon public key
-  supabaseAnonKey: "YOUR_SUPABASE_ANON_KEY",
+  // Supabase Publishable Key
+  supabaseAnonKey: "sb_publishable_-7enKIgLqWjNpqMyoEPUqg_Sym1g3TP",
 
-  // Supabase Storage bucket name. Create this bucket in Supabase.
+  // Supabase Storage bucket name
   storageBucket: "ebooks"
 };
