@@ -21,6 +21,8 @@ create table if not exists books (
   file_name text,
   file_type text,
   file_url text,
+  storage_path text,
+  file_size bigint not null default 0,
   rights_confirmed boolean not null default false,
   chapters jsonb not null default '[]'::jsonb,
   views int not null default 0,
@@ -136,6 +138,9 @@ create policy "approved books are public" on books
 create policy "authors create books" on books
   for insert to authenticated
   with check (owner_id = (select auth.uid()) and rights_confirmed = true);
+create policy "visitors create pending books" on books
+  for insert to anon
+  with check (owner_id is null and status = 'pending' and rights_confirmed = true);
 create policy "owners or admins update books" on books
   for update to authenticated
   using (
@@ -211,8 +216,28 @@ on conflict (id) do nothing;
 create policy "ebooks public read" on storage.objects
   for select to anon, authenticated using (bucket_id = 'ebooks');
 create policy "ebooks auth upload" on storage.objects
-  for insert to authenticated with check (bucket_id = 'ebooks');
+  for insert to anon, authenticated with check (bucket_id = 'ebooks');
 create policy "ebooks auth update" on storage.objects
   for update to authenticated
   using (bucket_id = 'ebooks')
   with check (bucket_id = 'ebooks');
+create policy "ebooks auth delete" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'ebooks');
+
+create or replace function public.increment_book_views(book_uuid uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  update public.books set views = views + 1 where id = book_uuid and status = 'approved';
+end;
+$$;
+
+create or replace function public.increment_book_downloads(book_uuid uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  update public.books set downloads = downloads + 1 where id = book_uuid and status = 'approved';
+end;
+$$;
+
+grant execute on function public.increment_book_views(uuid) to anon, authenticated;
+grant execute on function public.increment_book_downloads(uuid) to anon, authenticated;

@@ -173,9 +173,9 @@ const seedBooks = [
           bullets: [
             "PPTX decks route automatically to repository/authors/<author>/presentations/.",
             "PDFs, EPUBs, DOCX, and TXT/MD each organize into clean section folders.",
-            "Authors and Admins can inspect, move, preview, or download files anytime."
+            "Authors and Admins can inspect, preview, or download files anytime."
           ],
-          notes: "Try uploading a .pptx, .pdf, .epub, .docx, or .txt file in Author & Repo!"
+          notes: "Try uploading a .pptx, .pdf, .epub, .docx, or section-wise text in Upload!"
         }
       }
     ]
@@ -189,6 +189,10 @@ const DEMO_ACCOUNTS = {
   admin: { id: "admin@sansbook.local", email: "admin@sansbook.local", display_name: "Demo Admin", role: "admin" }
 };
 
+const ROLE_LEVEL = { guest: 0, reader: 1, author: 2, admin: 3 };
+const SUPPORTED_UPLOAD_EXTS = new Set(["pdf", "epub", "pptx", "ppt", "docx", "doc", "txt", "md", "html", "htm", "csv", "json"]);
+const VALID_VIEWS = ["home", "library", "reader", "author", "admin", "login", "legal"];
+
 const coverPairs = [
   ["#1f7a5b", "#d89d2b"],
   ["#375f8c", "#b84d31"],
@@ -197,7 +201,6 @@ const coverPairs = [
   ["#375f8c", "#1f7a5b"]
 ];
 
-const VALID_VIEWS = ["home", "guest", "library", "reader", "author", "admin", "login", "legal"];
 const config = window.SANSBOOK_CONFIG || {};
 const hasSupabaseConfig = Boolean(
   config.supabaseUrl &&
@@ -224,24 +227,33 @@ const state = {
   currentShelf: "all",
   readerSize: 18,
   readerTheme: "paper",
+  siteTheme: "light",
   readingGoal: 5,
   user: null,
   profile: null,
+  remoteUsers: [],
   speaking: false,
   authTab: "login",
   pendingUploadAnalysis: null,
   pendingUploadFile: null,
-  activeBlobUrl: null
+  activeBlobUrl: null,
+  formSections: [{ title: "Section 1", text: "" }]
 };
 
 const els = {
   toast: document.querySelector("#toast"),
   backendStatus: document.querySelector("#backendStatus"),
-  pageTitle: document.querySelector("#pageTitle"),
-  navLinks: document.querySelectorAll(".nav-link"),
+  navBtns: document.querySelectorAll(".nav-btn"),
+  adminNavBtn: document.querySelector("#adminNavBtn"),
   views: document.querySelectorAll(".view"),
   accountLabel: document.querySelector("#accountLabel"),
-  guestQuickBtn: document.querySelector("#guestQuickBtn"),
+  siteThemeBtn: document.querySelector("#siteThemeBtn"),
+  tourBtn: document.querySelector("#tourBtn"),
+  startTourHeroBtn: document.querySelector("#startTourHeroBtn"),
+  tourDialog: document.querySelector("#tourDialog"),
+  closeTourBtn: document.querySelector("#closeTourBtn"),
+  tourBrowseBtn: document.querySelector("#tourBrowseBtn"),
+  tourUploadBtn: document.querySelector("#tourUploadBtn"),
   openAuthBtn: document.querySelector("#openAuthBtn"),
   logoutBtn: document.querySelector("#logoutBtn"),
   authForm: document.querySelector("#authForm"),
@@ -255,6 +267,7 @@ const els = {
   authRole: document.querySelector("#authRole"),
   loginSubmitBtn: document.querySelector("#loginSubmitBtn"),
   signupSubmitBtn: document.querySelector("#signupSubmitBtn"),
+  localDemoBox: document.querySelector("#localDemoBox"),
   continueReadingBar: document.querySelector("#continueReadingBar"),
   continueTitle: document.querySelector("#continueTitle"),
   continueMeta: document.querySelector("#continueMeta"),
@@ -266,9 +279,6 @@ const els = {
   bookGrid: document.querySelector("#bookGrid"),
   emptyHome: document.querySelector("#emptyHome"),
   clearFiltersBtn: document.querySelector("#clearFiltersBtn"),
-  guestGrid: document.querySelector("#guestGrid"),
-  guestCatalogCount: document.querySelector("#guestCatalogCount"),
-  activateGuestBtn: document.querySelector("#activateGuestBtn"),
   libraryGrid: document.querySelector("#libraryGrid"),
   bookCount: document.querySelector("#bookCount"),
   libraryCount: document.querySelector("#libraryCount"),
@@ -302,15 +312,17 @@ const els = {
   noteForm: document.querySelector("#noteForm"),
   noteText: document.querySelector("#noteText"),
   noteList: document.querySelector("#noteList"),
-  authorGate: document.querySelector("#authorGate"),
-  authorContent: document.querySelector("#authorContent"),
-  authorLoginBtn: document.querySelector("#authorLoginBtn"),
-  makeAuthorBtn: document.querySelector("#makeAuthorBtn"),
   dropZone: document.querySelector("#dropZone"),
+  folderInput: document.querySelector("#folderInput"),
+  uploadFolderBtn: document.querySelector("#uploadFolderBtn"),
+  batchUploadStatus: document.querySelector("#batchUploadStatus"),
+  batchStatusTitle: document.querySelector("#batchStatusTitle"),
+  batchStatusDetail: document.querySelector("#batchStatusDetail"),
   autoDetectBox: document.querySelector("#autoDetectBox"),
   autoDetectSummary: document.querySelector("#autoDetectSummary"),
   bookForm: document.querySelector("#bookForm"),
   bookFormHeading: document.querySelector("#bookFormHeading"),
+  uploadRoleHint: document.querySelector("#uploadRoleHint"),
   bookTitle: document.querySelector("#bookTitle"),
   bookAuthor: document.querySelector("#bookAuthor"),
   bookCategory: document.querySelector("#bookCategory"),
@@ -319,12 +331,12 @@ const els = {
   bookTags: document.querySelector("#bookTags"),
   bookLanguage: document.querySelector("#bookLanguage"),
   bookDescription: document.querySelector("#bookDescription"),
-  bookContentText: document.querySelector("#bookContentText"),
+  sectionList: document.querySelector("#sectionList"),
+  addSectionBtn: document.querySelector("#addSectionBtn"),
   bookFile: document.querySelector("#bookFile"),
   rightsCheck: document.querySelector("#rightsCheck"),
   bookSubmitBtn: document.querySelector("#bookSubmitBtn"),
   cancelEditBtn: document.querySelector("#cancelEditBtn"),
-  authorRepoRootLabel: document.querySelector("#authorRepoRootLabel"),
   authorBooks: document.querySelector("#authorBooks"),
   authorBookCount: document.querySelector("#authorBookCount"),
   authorFolderCount: document.querySelector("#authorFolderCount"),
@@ -345,7 +357,7 @@ const els = {
   statBooks: document.querySelector("#statBooks"),
   statSaved: document.querySelector("#statSaved"),
   statReports: document.querySelector("#statReports"),
-  makeAdminBtn: document.querySelector("#makeAdminBtn"),
+  resetDemoBtn: document.querySelector("#resetDemoBtn"),
   reportForm: document.querySelector("#reportForm"),
   reportBook: document.querySelector("#reportBook"),
   reportEmail: document.querySelector("#reportEmail"),
@@ -375,18 +387,20 @@ const els = {
 };
 
 const currentUserId = () => state.user?.id || "guest";
-const isGuest = () => currentUserId() === "guest" || state.profile?.role === "guest";
-const isAdmin = () => state.profile?.role === "admin";
-const canAuthor = () => ["author", "admin"].includes(state.profile?.role);
-const storageKey = (name) => `sansbook.${currentUserId()}.${name}`;
+const currentRole = () => state.profile?.role || "guest";
+const hasRole = (minRole) => (ROLE_LEVEL[currentRole()] || 0) >= (ROLE_LEVEL[minRole] || 0);
+const isGuest = () => currentUserId() === "guest" || currentRole() === "guest";
+const isAdmin = () => hasRole("admin");
 const pluralize = (count, singular, plural = `${singular}s`) => `${count} ${count === 1 ? singular : plural}`;
+
+const storageKey = (name) => `sansbook.${currentUserId()}.${name}`;
 
 let toastTimer = null;
 function toast(message) {
   els.toast.textContent = message;
   els.toast.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => els.toast.classList.remove("show"), 2500);
+  toastTimer = setTimeout(() => els.toast.classList.remove("show"), 2600);
 }
 
 function escapeHtml(value) {
@@ -399,17 +413,28 @@ function escapeHtml(value) {
   })[char]);
 }
 
+function parseLocalJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 function normalizeChapters(book) {
   if (Array.isArray(book.chapters) && book.chapters.length) return book.chapters;
-  if (book.text) return [{ title: "Start", text: book.text }];
-  const fallback = book.status === "approved"
-    ? `${book.title}\nby ${book.author}\n\n${book.description || "This approved title has no text chapters attached."}`
-    : `${book.title}\nby ${book.author}\n\nThis uploaded book is pending admin review.`;
-  return [{ title: "Overview", text: fallback }];
+  if (book.text) return [{ title: "Section 1", text: book.text }];
+  return [
+    {
+      title: "Overview",
+      text: `${book.title}\nby ${book.author}\n\n${book.description || "No text content attached."}`
+    }
+  ];
 }
 
 function normalizeBook(book) {
-  const authorSlug = window.SansBookParser.slugify(book.author_slug || book.author || book.owner_id || "author");
+  const authorSlug = window.SansBookParser.slugify(book.author_slug || book.author || book.owner_id || "guest");
   const secSlug = window.SansBookParser.slugify(book.category || "general");
   return {
     ...book,
@@ -425,18 +450,9 @@ function normalizeBook(book) {
   };
 }
 
-function parseLocalJson(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 function getLocalUsersMap() {
   const stored = parseLocalJson("sansbook.localUsers", {});
-  Object.entries(DEMO_ACCOUNTS).forEach(([key, acc]) => {
+  Object.values(DEMO_ACCOUNTS).forEach((acc) => {
     if (!stored[acc.id]) {
       stored[acc.id] = {
         user: { id: acc.id, email: acc.email },
@@ -455,34 +471,17 @@ function saveLocalUserProfile(user, profile) {
   localStorage.setItem("sansbook.localProfile", JSON.stringify(profile));
 }
 
-async function loadState() {
-  const hasDisk = await window.SansBookStorage.checkDiskServer();
-  els.backendStatus.textContent = supabaseClient
-    ? "Supabase ready"
-    : (hasDisk ? "Local + Disk Repo" : "Local + IndexedDB");
-  if (els.diskSyncStatus) {
-    els.diskSyncStatus.textContent = hasDisk ? "Disk repository/ active" : "Browser IndexedDB active";
-  }
+function getGuestUploadIds() {
+  return parseLocalJson("sansbook.guestUploadIds", []);
+}
 
-  if (supabaseClient) {
-    const { data } = await supabaseClient.auth.getUser();
-    if (data?.user) {
-      state.user = data.user;
-      await loadProfile();
-    } else {
-      loadLocalUser();
-    }
-    await loadRemoteData();
-  } else {
-    loadLocalUser();
-    loadLocalData();
-  }
-
-  state.readerSize = Number(localStorage.getItem("sansbook.readerSize") || 18);
-  state.readerTheme = localStorage.getItem("sansbook.readerTheme") || "paper";
-  state.currentBookId = localStorage.getItem(storageKey("currentBookId"));
-  applyReaderAppearance();
-  updateAccount();
+function trackGuestUpload(book) {
+  const localUploads = parseLocalJson("sansbook.guestUploads", []);
+  const filtered = localUploads.filter((b) => b.id !== book.id);
+  filtered.unshift(book);
+  localStorage.setItem("sansbook.guestUploads", JSON.stringify(filtered.slice(0, 40)));
+  const ids = [...new Set([book.id, ...getGuestUploadIds()])];
+  localStorage.setItem("sansbook.guestUploadIds", JSON.stringify(ids));
 }
 
 function loadLocalUser() {
@@ -563,27 +562,93 @@ async function loadProfile() {
 }
 
 async function loadRemoteData() {
+  const isAuthed = Boolean(state.user && state.user.id !== "guest");
   const [{ data: books }, { data: library }, { data: reports }, { data: bookmarks }, { data: notes }, { data: highlights }, { data: progress }, { data: reviews }] = await Promise.all([
     supabaseClient.from("books").select("*").order("created_at", { ascending: false }),
-    state.user && state.user.id !== "guest" ? supabaseClient.from("library_items").select("book_id, shelf").eq("user_id", state.user.id) : { data: [] },
+    isAuthed ? supabaseClient.from("library_items").select("book_id, shelf").eq("user_id", state.user.id) : { data: [] },
     supabaseClient.from("reports").select("*").order("created_at", { ascending: false }),
-    state.user && state.user.id !== "guest" ? supabaseClient.from("bookmarks").select("*").eq("user_id", state.user.id) : { data: [] },
-    state.user && state.user.id !== "guest" ? supabaseClient.from("notes").select("*").eq("user_id", state.user.id) : { data: [] },
-    state.user && state.user.id !== "guest" ? supabaseClient.from("highlights").select("*").eq("user_id", state.user.id) : { data: [] },
-    state.user && state.user.id !== "guest" ? supabaseClient.from("reading_progress").select("*").eq("user_id", state.user.id) : { data: [] },
+    isAuthed ? supabaseClient.from("bookmarks").select("*").eq("user_id", state.user.id) : { data: [] },
+    isAuthed ? supabaseClient.from("notes").select("*").eq("user_id", state.user.id) : { data: [] },
+    isAuthed ? supabaseClient.from("highlights").select("*").eq("user_id", state.user.id) : { data: [] },
+    isAuthed ? supabaseClient.from("reading_progress").select("*").eq("user_id", state.user.id) : { data: [] },
     supabaseClient.from("reviews").select("*").order("created_at", { ascending: false })
   ]);
 
-  state.books = (books?.length ? books : seedBooks).map(normalizeBook);
-  state.library = (library || []).map((item) => item.book_id);
-  state.shelves = Object.fromEntries((library || []).map((item) => [item.book_id, item.shelf || "want"]));
+  const remoteList = (books?.length ? books : seedBooks).map(normalizeBook);
+  const remoteIds = new Set(remoteList.map((b) => b.id));
+  const guestUploads = parseLocalJson("sansbook.guestUploads", [])
+    .filter((b) => !remoteIds.has(b.id))
+    .map(normalizeBook);
+
+  state.books = [...guestUploads, ...remoteList];
+  if (isAuthed) {
+    state.library = (library || []).map((item) => item.book_id);
+    state.shelves = Object.fromEntries((library || []).map((item) => [item.book_id, item.shelf || "want"]));
+    state.bookmarks = bookmarks || [];
+    state.notes = notes || [];
+    state.highlights = highlights || [];
+    state.progress = Object.fromEntries((progress || []).map((item) => [item.book_id, item]));
+  } else {
+    state.library = parseLocalJson(storageKey("library"), []);
+    state.shelves = parseLocalJson(storageKey("shelves"), {});
+    state.bookmarks = parseLocalJson(storageKey("bookmarks"), []);
+    state.notes = parseLocalJson(storageKey("notes"), []);
+    state.highlights = parseLocalJson(storageKey("highlights"), []);
+    state.progress = parseLocalJson(storageKey("progress"), {});
+  }
+
   state.reports = reports || [];
   state.reviews = reviews || parseLocalJson("sansbook.reviews", []);
-  state.bookmarks = bookmarks || [];
-  state.notes = notes || [];
-  state.highlights = highlights || [];
-  state.progress = Object.fromEntries((progress || []).map((item) => [item.book_id, item]));
   state.readingGoal = Number(localStorage.getItem(storageKey("readingGoal")) || 5);
+
+  if (isAdmin()) {
+    const { data: usersList } = await supabaseClient.rpc("admin_list_profiles");
+    state.remoteUsers = Array.isArray(usersList) ? usersList : [];
+  } else {
+    state.remoteUsers = [];
+  }
+}
+
+async function loadState() {
+  const hasDisk = await window.SansBookStorage.checkDiskServer();
+  els.backendStatus.textContent = supabaseClient ? "Cloud Ready" : (hasDisk ? "Local + Disk" : "Local Mode");
+  if (els.diskSyncStatus) {
+    els.diskSyncStatus.textContent = supabaseClient ? "Supabase Cloud" : (hasDisk ? "Disk Repo" : "Local");
+  }
+  if (els.localDemoBox) {
+    els.localDemoBox.classList.toggle("hidden", Boolean(supabaseClient));
+  }
+  if (els.resetDemoBtn) {
+    els.resetDemoBtn.classList.toggle("hidden", Boolean(supabaseClient));
+  }
+
+  if (supabaseClient) {
+    const { data } = await supabaseClient.auth.getUser();
+    if (data?.user) {
+      state.user = data.user;
+      await loadProfile();
+    } else {
+      loadLocalUser();
+    }
+    await loadRemoteData();
+  } else {
+    loadLocalUser();
+    loadLocalData();
+  }
+
+  state.readerSize = Number(localStorage.getItem("sansbook.readerSize") || 18);
+  state.siteTheme = localStorage.getItem("sansbook.siteTheme") || "light";
+  state.readerTheme = localStorage.getItem("sansbook.readerTheme") || (state.siteTheme === "dark" ? "dark" : "paper");
+  state.currentBookId = localStorage.getItem(storageKey("currentBookId"));
+  applySiteTheme();
+  applyReaderAppearance();
+  updateAccount();
+}
+
+function applySiteTheme() {
+  const isDark = state.siteTheme === "dark";
+  document.documentElement.dataset.theme = isDark ? "dark" : "light";
+  if (els.siteThemeBtn) els.siteThemeBtn.textContent = isDark ? "Light" : "Night";
 }
 
 function applyReaderAppearance() {
@@ -594,12 +659,16 @@ function applyReaderAppearance() {
 }
 
 function updateAccount() {
-  const role = state.profile?.role || "guest";
+  const role = currentRole();
   const name = state.profile?.display_name || state.user?.email || "Guest";
-  els.accountLabel.textContent = `${name} - ${role}`;
-  els.openAuthBtn.textContent = isGuest() ? "Login" : "Accounts";
-  els.guestQuickBtn.classList.toggle("hidden", isGuest());
+  els.accountLabel.textContent = isGuest() ? "Guest" : `${name} (${role})`;
+  els.openAuthBtn.textContent = isGuest() ? "Login" : "Account";
   els.logoutBtn.classList.toggle("hidden", isGuest());
+  els.adminNavBtn.classList.toggle("hidden", !isAdmin());
+
+  if (els.uploadRoleHint) {
+    els.uploadRoleHint.textContent = isAdmin() ? "Instant Publish (Admin)" : "Open Upload";
+  }
 }
 
 function stopSpeech() {
@@ -611,29 +680,17 @@ function stopSpeech() {
 }
 
 function setView(viewName) {
-  const safeView = VALID_VIEWS.includes(viewName) ? viewName : "home";
-  if (safeView !== "reader") stopSpeech();
-  if (safeView === "admin" && !isAdmin()) {
-    toast("Admin role required. Switch to Demo Admin or login.");
+  let targetView = VALID_VIEWS.includes(viewName) ? viewName : "home";
+  if (targetView !== "reader") stopSpeech();
+
+  if (targetView === "admin" && !isAdmin()) {
+    toast("Admin account required — sign in to auto-unlock Admin.");
   }
-  if (safeView === "author" && !canAuthor()) {
-    toast("Author role required. Login or switch to Demo Author.");
-  }
-  els.views.forEach((view) => view.classList.toggle("active", view.id === `${safeView}View`));
-  els.navLinks.forEach((link) => link.classList.toggle("active", link.dataset.view === safeView));
-  const titles = {
-    home: "SansBook Library",
-    guest: "Guest Reading Lounge",
-    library: "My Library",
-    reader: "Universal Reader",
-    author: "Author Studio & Repository",
-    admin: "Admin Console",
-    login: "Login & Account Portal",
-    legal: "Legal & DMCA"
-  };
-  els.pageTitle.textContent = titles[safeView] || "SansBook";
-  if (location.hash.replace("#", "") !== safeView) {
-    location.hash = safeView;
+
+  els.views.forEach((view) => view.classList.toggle("active", view.id === `${targetView}View`));
+  els.navBtns.forEach((btn) => btn.classList.toggle("active", btn.dataset.view === targetView));
+  if (location.hash.replace("#", "") !== targetView) {
+    location.hash = targetView;
   }
 }
 
@@ -671,14 +728,8 @@ function filteredBooks() {
   return list;
 }
 
-function isSaved(bookId) {
-  return state.library.includes(bookId);
-}
-
-function getShelf(bookId) {
-  if (!isSaved(bookId)) return "";
-  return state.shelves[bookId] || "want";
-}
+const isSaved = (bookId) => state.library.includes(bookId);
+const getShelf = (bookId) => (isSaved(bookId) ? state.shelves[bookId] || "want" : "");
 
 function getProgressPct(book) {
   const prog = state.progress[book.id];
@@ -694,35 +745,27 @@ function renderCategories() {
   els.categoryFilter.innerHTML = '<option value="all">All categories</option>';
   els.categoryChips.innerHTML = "";
 
-  const allChip = document.createElement("button");
-  allChip.type = "button";
-  allChip.className = `chip${selected === "all" ? " active" : ""}`;
-  allChip.textContent = "All";
-  allChip.addEventListener("click", () => {
-    els.categoryFilter.value = "all";
-    renderBooks();
-    renderCategories();
-  });
-  els.categoryChips.append(allChip);
+  const makeChip = (label, val) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = `chip${selected === val ? " active" : ""}`;
+    chip.textContent = label;
+    chip.addEventListener("click", () => {
+      els.categoryFilter.value = val;
+      renderBooks();
+      renderCategories();
+    });
+    return chip;
+  };
 
+  els.categoryChips.append(makeChip("All", "all"));
   categories.forEach((category) => {
     const option = document.createElement("option");
     option.value = category;
     option.textContent = category;
     els.categoryFilter.append(option);
-
-    const chip = document.createElement("button");
-    chip.type = "button";
-    chip.className = `chip${selected === category ? " active" : ""}`;
-    chip.textContent = category;
-    chip.addEventListener("click", () => {
-      els.categoryFilter.value = category;
-      renderBooks();
-      renderCategories();
-    });
-    els.categoryChips.append(chip);
+    els.categoryChips.append(makeChip(category, category));
   });
-
   els.categoryFilter.value = categories.includes(selected) ? selected : "all";
 }
 
@@ -739,7 +782,7 @@ function renderContinueReading() {
   const prog = state.progress[candidate.id];
   const pct = getProgressPct(candidate);
   els.continueTitle.textContent = candidate.title;
-  els.continueMeta.textContent = `Page ${Number(prog.page || 0) + 1} of ${candidate.chapters.length} • ${pct}% complete`;
+  els.continueMeta.textContent = `Section ${Number(prog.page || 0) + 1} of ${candidate.chapters.length} • ${pct}% complete`;
   els.continueReadBtn.onclick = () => openReader(candidate.id);
   els.continueReadingBar.classList.remove("hidden");
 }
@@ -763,7 +806,7 @@ function makeBookCard(book, index, mode = "browse") {
   const shelfNames = { want: "Want to Read", reading: "Reading", finished: "Finished" };
   const shelfBadge = mode === "library" ? ` • ${shelfNames[getShelf(book.id)] || "Saved"}` : "";
   node.querySelector(".status-line").textContent =
-    `${pluralize(book.views || 0, "view")} • ${pluralize(book.downloads || 0, "download")}${ratingText}${shelfBadge}`;
+    `${pluralize(book.views || 0, "read")} • ${pluralize(book.downloads || 0, "download")}${ratingText}${shelfBadge}`;
 
   const progressBox = node.querySelector(".book-progress");
   const pct = getProgressPct(book);
@@ -781,7 +824,7 @@ function makeBookCard(book, index, mode = "browse") {
     addBtn.classList.add("secondary");
     addBtn.addEventListener("click", () => removeFromLibrary(book.id));
   } else {
-    addBtn.textContent = isSaved(book.id) ? "Saved" : "Add";
+    addBtn.textContent = isSaved(book.id) ? "Saved" : "Save";
     addBtn.disabled = isSaved(book.id);
     addBtn.addEventListener("click", () => addToLibrary(book.id));
   }
@@ -795,7 +838,6 @@ function makeBookCard(book, index, mode = "browse") {
       openBookDetails(book.id, index);
     }
   });
-
   return node;
 }
 
@@ -804,15 +846,8 @@ function renderBooks() {
   els.bookGrid.innerHTML = "";
   books.forEach((book, index) => els.bookGrid.append(makeBookCard(book, index, "browse")));
   els.bookCount.textContent = pluralize(books.length, "book");
-  els.heroRepoBadge.textContent = `${approvedBooks().length} approved titles ready`;
+  els.heroRepoBadge.textContent = `${approvedBooks().length} books live`;
   els.emptyHome.classList.toggle("hidden", books.length > 0);
-}
-
-function renderGuestView() {
-  const list = approvedBooks();
-  els.guestGrid.innerHTML = "";
-  list.forEach((book, index) => els.guestGrid.append(makeBookCard(book, index, "browse")));
-  els.guestCatalogCount.textContent = pluralize(list.length, "book");
 }
 
 function renderLibrary() {
@@ -842,19 +877,48 @@ function renderLibrary() {
   els.goalBar.style.width = `${goalPct}%`;
 }
 
+// SECTION-WISE TEXT BUILDER
+function renderSectionInputs() {
+  if (!state.formSections.length) {
+    state.formSections = [{ title: "Section 1", text: "" }];
+  }
+  els.sectionList.innerHTML = "";
+  state.formSections.forEach((sec, idx) => {
+    const card = document.createElement("div");
+    card.className = "section-card";
+    card.innerHTML = `
+      <div class="section-card-head">
+        <input type="text" class="sec-title-input" value="${escapeHtml(sec.title)}" placeholder="Section ${idx + 1} title" />
+        ${state.formSections.length > 1 ? '<button class="mini-btn secondary sec-remove-btn" type="button">Remove</button>' : ""}
+      </div>
+      <textarea class="sec-text-input" rows="4" placeholder="Write or paste Section ${idx + 1} text...">${escapeHtml(sec.text)}</textarea>
+    `;
+    card.querySelector(".sec-title-input").addEventListener("input", (e) => {
+      state.formSections[idx].title = e.target.value;
+    });
+    card.querySelector(".sec-text-input").addEventListener("input", (e) => {
+      state.formSections[idx].text = e.target.value;
+    });
+    card.querySelector(".sec-remove-btn")?.addEventListener("click", () => {
+      state.formSections.splice(idx, 1);
+      renderSectionInputs();
+    });
+    els.sectionList.append(card);
+  });
+}
+
 function buildRepositoryTree(container, countEl, booksList, allowManage = false) {
   container.innerHTML = "";
   const grouped = new Map();
-
   booksList.forEach((book) => {
     const folder = book.folder_path || "repository/general";
     if (!grouped.has(folder)) grouped.set(folder, []);
     grouped.get(folder).push(book);
   });
 
-  countEl.textContent = pluralize(grouped.size, "folder");
+  countEl.textContent = String(grouped.size);
   if (!grouped.size) {
-    container.innerHTML = '<div class="empty-inline">No files in this repository yet. Upload a book, PDF, PPTX, or EPUB above!</div>';
+    container.innerHTML = '<div class="empty-inline">No folders yet. Upload a book or file to create one!</div>';
     return;
   }
 
@@ -863,70 +927,68 @@ function buildRepositoryTree(container, countEl, booksList, allowManage = false)
     folderEl.className = "repo-folder";
     folderEl.innerHTML = `
       <div class="repo-folder-head">
-        <span>📁 ${escapeHtml(folderPath)}/</span>
-        <span>${pluralize(items.length, "file")}</span>
+        <span>${escapeHtml(folderPath)}/</span>
+        <span>${pluralize(items.length, "item")}</span>
       </div>
       <div class="repo-file-list"></div>
     `;
     const listEl = folderEl.querySelector(".repo-file-list");
 
     items.forEach((book) => {
+      const canModify = allowManage && (isAdmin() || book.owner_id === currentUserId() || getGuestUploadIds().includes(book.id));
       const row = document.createElement("div");
       row.className = "repo-file-row";
-      const statusBadgeClass = book.status === "approved" ? "badge-approved" : book.status === "rejected" ? "badge-rejected" : "badge-pending";
+      const badgeCls = book.status === "approved" ? "badge-approved" : book.status === "rejected" ? "badge-rejected" : "badge-pending";
       row.innerHTML = `
         <div class="repo-file-meta">
-          <strong>${escapeHtml(book.title)} <span class="badge ${statusBadgeClass}">${escapeHtml(book.status)}</span></strong>
-          <small>${escapeHtml(book.file_name || `${window.SansBookParser.slugify(book.title)}.txt`)} • ${(book.doc_format || "text").toUpperCase()} • ${escapeHtml(book.category)}</small>
+          <strong>${escapeHtml(book.title)} <span class="badge ${badgeCls}">${escapeHtml(book.status)}</span></strong>
+          <small>${escapeHtml(book.file_name || `${window.SansBookParser.slugify(book.title)}.txt`)} • ${pluralize(book.chapters.length, "section")} • ${escapeHtml(book.category)}</small>
         </div>
         <div class="button-row">
-          <button class="compact" type="button" data-act="read">Read Here</button>
-          <button class="secondary compact" type="button" data-act="download">Download</button>
-          ${allowManage ? '<button class="secondary compact" type="button" data-act="move">Move Folder</button>' : ""}
-          ${allowManage ? '<button class="secondary compact" type="button" data-act="edit">Edit</button>' : ""}
-          ${allowManage ? '<button class="danger compact" type="button" data-act="delete">Delete</button>' : ""}
+          <button class="mini-btn" type="button" data-act="read">Read</button>
+          <button class="mini-btn secondary" type="button" data-act="download">Download</button>
+          ${canModify ? '<button class="mini-btn secondary" type="button" data-act="edit">Edit</button>' : ""}
+          ${canModify ? '<button class="mini-btn danger" type="button" data-act="delete">Delete</button>' : ""}
         </div>
       `;
       row.querySelector('[data-act="read"]').addEventListener("click", () => openReader(book.id));
       row.querySelector('[data-act="download"]').addEventListener("click", () => downloadBook(book.id));
-      row.querySelector('[data-act="move"]')?.addEventListener("click", () => moveBookFolder(book.id));
       row.querySelector('[data-act="edit"]')?.addEventListener("click", () => editBook(book.id));
       row.querySelector('[data-act="delete"]')?.addEventListener("click", () => deleteBook(book.id));
       listEl.append(row);
     });
-
     container.append(folderEl);
   });
 }
 
 function renderAuthor() {
-  const allowed = canAuthor();
-  els.authorGate.classList.toggle("hidden", allowed);
-  els.authorContent.classList.toggle("hidden", !allowed);
-  if (!allowed) return;
-
-  const authorSlug = window.SansBookParser.slugify(state.profile?.display_name || currentUserId());
-  els.authorRepoRootLabel.textContent = `repository/authors/${authorSlug}/`;
-  if (!els.bookForm.dataset.editId && !els.bookAuthor.value.trim()) {
+  if (!els.bookForm.dataset.editId && !els.bookAuthor.value.trim() && !isGuest()) {
     els.bookAuthor.value = state.profile?.display_name || "";
   }
 
-  const owned = state.books.filter((book) => book.owner_id === currentUserId());
+  const guestIds = new Set(getGuestUploadIds());
+  const mine = state.books.filter((book) =>
+    isGuest()
+      ? guestIds.has(book.id) || book.owner_id === "guest"
+      : book.owner_id === currentUserId() || guestIds.has(book.id)
+  );
+
   els.authorBooks.innerHTML = "";
-  els.authorBookCount.textContent = String(owned.length);
-  if (!owned.length) {
-    els.authorBooks.innerHTML = '<div class="empty-inline">No uploaded files yet. Upload one on the left!</div>';
+  els.authorBookCount.textContent = String(mine.length);
+  if (!mine.length) {
+    els.authorBooks.innerHTML = '<div class="empty-inline">No uploads yet. Write sections on the left or drop a file!</div>';
   }
-  owned.forEach((book) => {
+  mine.forEach((book) => {
+    const badgeCls = book.status === "approved" ? "badge-approved" : book.status === "rejected" ? "badge-rejected" : "badge-pending";
     const item = document.createElement("div");
     item.className = "list-item";
     item.innerHTML = `
-      <strong>${escapeHtml(book.title)}</strong>
-      <span>${escapeHtml(book.status)} • ${(book.doc_format || "text").toUpperCase()} • 📁 ${escapeHtml(book.folder_path)}</span>
+      <strong>${escapeHtml(book.title)} <span class="badge ${badgeCls}">${escapeHtml(book.status)}</span></strong>
+      <span>${pluralize(book.chapters.length, "section")} • ${escapeHtml(book.category)}</span>
       <div class="button-row">
-        <button class="compact" type="button" data-action="read">Read</button>
-        <button class="secondary compact" type="button" data-action="edit">Edit</button>
-        <button class="danger compact" type="button" data-action="delete">Delete</button>
+        <button class="mini-btn" type="button" data-action="read">Read</button>
+        <button class="mini-btn secondary" type="button" data-action="edit">Edit</button>
+        <button class="mini-btn danger" type="button" data-action="delete">Delete</button>
       </div>
     `;
     item.querySelector('[data-action="read"]').addEventListener("click", () => openReader(book.id));
@@ -935,7 +997,7 @@ function renderAuthor() {
     els.authorBooks.append(item);
   });
 
-  buildRepositoryTree(els.authorRepoTree, els.authorFolderCount, owned, true);
+  buildRepositoryTree(els.authorRepoTree, els.authorFolderCount, mine, true);
 }
 
 function renderAdmin() {
@@ -948,18 +1010,18 @@ function renderAdmin() {
   els.pendingBooks.innerHTML = "";
   els.pendingCount.textContent = `${pending.length} pending`;
   if (!pending.length) {
-    els.pendingBooks.innerHTML = '<div class="empty-inline">No pending books.</div>';
+    els.pendingBooks.innerHTML = '<div class="empty-inline">No pending submissions.</div>';
   }
   pending.forEach((book) => {
     const item = document.createElement("div");
     item.className = "list-item";
     item.innerHTML = `
       <strong>${escapeHtml(book.title)}</strong>
-      <span>${escapeHtml(book.author)} • ${escapeHtml(book.category)} • ${(book.doc_format || "text").toUpperCase()} • 📁 ${escapeHtml(book.folder_path)}</span>
+      <span>${escapeHtml(book.author)} • ${escapeHtml(book.category)} • ${pluralize(book.chapters.length, "section")}</span>
       <div class="button-row">
-        <button class="secondary compact" type="button" data-action="preview">Preview in Reader</button>
-        <button class="compact" type="button" data-action="approve">Approve</button>
-        <button class="danger compact" type="button" data-action="reject">Reject</button>
+        <button class="mini-btn secondary" type="button" data-action="preview">Preview</button>
+        <button class="mini-btn" type="button" data-action="approve">Approve</button>
+        <button class="mini-btn danger" type="button" data-action="reject">Reject</button>
       </div>
     `;
     item.querySelector('[data-action="preview"]').addEventListener("click", () => openReader(book.id));
@@ -982,8 +1044,8 @@ function renderAdmin() {
       <strong>${escapeHtml(book?.title || "Unknown book")} (${escapeHtml(book?.status || "removed")})</strong>
       <span>${escapeHtml(report.email || report.reporter_email)} — ${escapeHtml(report.reason)}</span>
       <div class="button-row">
-        <button class="danger compact" type="button" data-action="takedown">Takedown Book</button>
-        <button class="secondary compact" type="button" data-action="dismiss">Dismiss</button>
+        <button class="mini-btn danger" type="button" data-action="takedown">Takedown</button>
+        <button class="mini-btn secondary" type="button" data-action="dismiss">Dismiss</button>
       </div>
     `;
     item.querySelector('[data-action="takedown"]').addEventListener("click", () => resolveReport(report.id, true));
@@ -991,42 +1053,72 @@ function renderAdmin() {
     els.adminReportList.append(item);
   });
 
-  // Registered Accounts & Roles
-  const usersMap = getLocalUsersMap();
-  const userEntries = Object.values(usersMap);
-  els.adminUserCount.textContent = pluralize(userEntries.length, "user");
+  // Users & Role Hierarchy
   els.adminUserList.innerHTML = "";
-  userEntries.forEach(({ user, profile }) => {
-    const row = document.createElement("div");
-    row.className = "list-item";
-    row.innerHTML = `
-      <strong>${escapeHtml(profile.display_name || user.email)}</strong>
-      <span>${escapeHtml(user.email)} • Current role: <b>${escapeHtml(profile.role)}</b></span>
-      <div class="button-row">
+  if (supabaseClient) {
+    els.adminUserCount.textContent = pluralize(state.remoteUsers.length, "user");
+    if (!state.remoteUsers.length) {
+      els.adminUserList.innerHTML = '<div class="empty-inline">No users found.</div>';
+    }
+    state.remoteUsers.forEach((profile) => {
+      const row = document.createElement("div");
+      row.className = "list-item";
+      row.innerHTML = `
+        <strong>${escapeHtml(profile.display_name || profile.email)}</strong>
+        <span>${escapeHtml(profile.email || profile.id)} • Role: <b>${escapeHtml(profile.role)}</b></span>
         <select aria-label="Change role">
-          <option value="guest" ${profile.role === "guest" ? "selected" : ""}>guest</option>
-          <option value="reader" ${profile.role === "reader" ? "selected" : ""}>reader</option>
-          <option value="author" ${profile.role === "author" ? "selected" : ""}>author</option>
-          <option value="admin" ${profile.role === "admin" ? "selected" : ""}>admin</option>
+          <option value="reader" ${profile.role === "reader" ? "selected" : ""}>reader (Level 1)</option>
+          <option value="author" ${profile.role === "author" ? "selected" : ""}>author (Level 2)</option>
+          <option value="admin" ${profile.role === "admin" ? "selected" : ""}>admin (Level 3)</option>
         </select>
-      </div>
-    `;
-    row.querySelector("select").addEventListener("change", (event) => {
-      const nextRole = event.target.value;
-      profile.role = nextRole;
-      usersMap[user.id] = { user, profile };
-      localStorage.setItem("sansbook.localUsers", JSON.stringify(usersMap));
-      if (currentUserId() === user.id) {
-        state.profile.role = nextRole;
-        localStorage.setItem("sansbook.localProfile", JSON.stringify(state.profile));
-      }
-      renderAll();
-      toast(`Updated ${profile.display_name} to ${nextRole}`);
+      `;
+      row.querySelector("select").addEventListener("change", async (event) => {
+        const nextRole = event.target.value;
+        const { error } = await supabaseClient.rpc("admin_set_user_role", {
+          target_user_id: profile.id,
+          new_role: nextRole
+        });
+        if (error) return toast(`Role update failed: ${error.message}`);
+        profile.role = nextRole;
+        if (currentUserId() === profile.id) state.profile.role = nextRole;
+        renderAll();
+        toast(`Updated ${profile.display_name} to ${nextRole}`);
+      });
+      els.adminUserList.append(row);
     });
-    els.adminUserList.append(row);
-  });
+  } else {
+    const usersMap = getLocalUsersMap();
+    const entries = Object.values(usersMap);
+    els.adminUserCount.textContent = pluralize(entries.length, "user");
+    entries.forEach(({ user, profile }) => {
+      const row = document.createElement("div");
+      row.className = "list-item";
+      row.innerHTML = `
+        <strong>${escapeHtml(profile.display_name || user.email)}</strong>
+        <span>${escapeHtml(user.email)} • Role: <b>${escapeHtml(profile.role)}</b></span>
+        <select aria-label="Change role">
+          <option value="guest" ${profile.role === "guest" ? "selected" : ""}>guest (Level 0)</option>
+          <option value="reader" ${profile.role === "reader" ? "selected" : ""}>reader (Level 1)</option>
+          <option value="author" ${profile.role === "author" ? "selected" : ""}>author (Level 2)</option>
+          <option value="admin" ${profile.role === "admin" ? "selected" : ""}>admin (Level 3)</option>
+        </select>
+      `;
+      row.querySelector("select").addEventListener("change", (event) => {
+        const nextRole = event.target.value;
+        profile.role = nextRole;
+        usersMap[user.id] = { user, profile };
+        localStorage.setItem("sansbook.localUsers", JSON.stringify(usersMap));
+        if (currentUserId() === user.id) {
+          state.profile.role = nextRole;
+          localStorage.setItem("sansbook.localProfile", JSON.stringify(state.profile));
+        }
+        renderAll();
+        toast(`Updated ${profile.display_name} to ${nextRole}`);
+      });
+      els.adminUserList.append(row);
+    });
+  }
 
-  // All Repositories Browser
   buildRepositoryTree(els.adminRepoTree, els.adminRepoCount, state.books, true);
 
   els.adminCatalogCount.textContent = pluralize(state.books.length, "book");
@@ -1036,12 +1128,12 @@ function renderAdmin() {
     item.className = "list-item";
     item.innerHTML = `
       <strong>${escapeHtml(book.title)}</strong>
-      <span>${escapeHtml(book.author)} • ${escapeHtml(book.status)} • ${(book.doc_format || "text").toUpperCase()} • ${pluralize(book.views || 0, "view")}</span>
+      <span>${escapeHtml(book.author)} • ${escapeHtml(book.status)} • ${pluralize(book.views || 0, "read")}</span>
       <div class="button-row">
-        <button class="secondary compact" type="button" data-action="read">Read</button>
-        ${book.status !== "approved" ? '<button class="compact" type="button" data-action="approve">Approve</button>' : ""}
-        ${book.status !== "rejected" ? '<button class="secondary compact" type="button" data-action="reject">Reject</button>' : ""}
-        <button class="danger compact" type="button" data-action="delete">Delete</button>
+        <button class="mini-btn secondary" type="button" data-action="read">Read</button>
+        ${book.status !== "approved" ? '<button class="mini-btn" type="button" data-action="approve">Approve</button>' : ""}
+        ${book.status !== "rejected" ? '<button class="mini-btn secondary" type="button" data-action="reject">Reject</button>' : ""}
+        <button class="mini-btn danger" type="button" data-action="delete">Delete</button>
       </div>
     `;
     item.querySelector('[data-action="read"]').addEventListener("click", () => openReader(book.id));
@@ -1067,7 +1159,7 @@ function renderLegal() {
 
   els.reportList.innerHTML = "";
   if (!state.reports.length) {
-    els.reportList.innerHTML = '<div class="empty-inline">No reports yet.</div>';
+    els.reportList.innerHTML = '<div class="empty-inline">No reports submitted yet.</div>';
     return;
   }
   state.reports.forEach((report) => {
@@ -1094,7 +1186,6 @@ function renderAll() {
   renderCategories();
   renderContinueReading();
   renderBooks();
-  renderGuestView();
   renderLibrary();
   renderAuthor();
   renderAdmin();
@@ -1105,42 +1196,40 @@ function renderAll() {
 async function addToLibrary(bookId, shelf = "want") {
   if (!isSaved(bookId)) state.library.push(bookId);
   state.shelves[bookId] = shelf;
-  if (supabaseClient && state.user && state.user.id !== "guest") {
+  if (supabaseClient && !isGuest()) {
     await supabaseClient.from("library_items").upsert({ user_id: state.user.id, book_id: bookId, shelf }, { onConflict: "user_id,book_id" });
   }
   saveLocalData();
   renderAll();
   if (state.currentBookId === bookId) updateReaderHeaderButtons();
-  toast("Added to your library");
+  toast("Saved to My Shelf");
 }
 
 async function setBookShelf(bookId, shelf) {
-  if (!shelf) {
-    await removeFromLibrary(bookId);
-    return;
-  }
+  if (!shelf) return removeFromLibrary(bookId);
   await addToLibrary(bookId, shelf);
 }
 
 async function removeFromLibrary(bookId) {
   state.library = state.library.filter((id) => id !== bookId);
   delete state.shelves[bookId];
-  if (supabaseClient && state.user && state.user.id !== "guest") {
+  if (supabaseClient && !isGuest()) {
     await supabaseClient.from("library_items").delete().eq("user_id", state.user.id).eq("book_id", bookId);
   }
   saveLocalData();
   renderAll();
   if (state.currentBookId === bookId) updateReaderHeaderButtons();
-  toast("Removed from library");
+  toast("Removed from My Shelf");
 }
 
 async function updateBookStatus(bookId, status) {
-  if (!isAdmin()) return toast("Admin role required");
+  if (!isAdmin()) return toast("Admin account required");
   const book = state.books.find((item) => item.id === bookId);
   if (!book) return;
   book.status = status;
   if (supabaseClient) {
-    await supabaseClient.from("books").update({ status }).eq("id", bookId);
+    const { error } = await supabaseClient.from("books").update({ status }).eq("id", bookId);
+    if (error) return toast(`Update failed: ${error.message}`);
     await loadRemoteData();
   } else {
     saveLocalData();
@@ -1149,40 +1238,39 @@ async function updateBookStatus(bookId, status) {
   toast(`Book ${status}`);
 }
 
-async function moveBookFolder(bookId) {
-  const book = state.books.find((item) => item.id === bookId);
-  if (!book) return;
-  const next = prompt("Enter target repository folder path:", book.folder_path || "repository/authors/general");
-  if (!next || !next.trim()) return;
-  book.folder_path = next.trim().replace(/^\/+|\/+$/g, "");
-  saveLocalData();
-  renderAll();
-  toast("Moved to folder");
-}
-
 async function deleteBook(bookId) {
   const book = state.books.find((item) => item.id === bookId);
   if (!book) return;
-  if (!isAdmin() && book.owner_id !== currentUserId()) {
-    return toast("Not authorized to delete this book");
-  }
+  const isOwner = book.owner_id === currentUserId() || getGuestUploadIds().includes(book.id);
+  if (!isAdmin() && !isOwner) return toast("Not authorized to delete this book");
+
   state.books = state.books.filter((item) => item.id !== bookId);
   state.library = state.library.filter((id) => id !== bookId);
   delete state.shelves[bookId];
   if (state.currentBookId === bookId) state.currentBookId = null;
+
+  const guestUploads = parseLocalJson("sansbook.guestUploads", []).filter((b) => b.id !== bookId);
+  localStorage.setItem("sansbook.guestUploads", JSON.stringify(guestUploads));
+  localStorage.setItem("sansbook.guestUploadIds", JSON.stringify(getGuestUploadIds().filter((id) => id !== bookId)));
+
   await window.SansBookStorage.deleteFileBlob(bookId, book.file_url);
   if (supabaseClient) {
-    await supabaseClient.from("books").delete().eq("id", bookId);
+    if (book.storage_path) {
+      await supabaseClient.storage.from(config.storageBucket || "ebooks").remove([book.storage_path]);
+    }
+    if (isAdmin() || (hasRole("reader") && book.owner_id === currentUserId())) {
+      await supabaseClient.from("books").delete().eq("id", bookId);
+    }
     await loadRemoteData();
   } else {
     saveLocalData();
   }
   renderAll();
-  toast("Book deleted");
+  toast("Deleted");
 }
 
 async function resolveReport(reportId, takedownBook) {
-  if (!isAdmin()) return toast("Admin role required");
+  if (!isAdmin()) return toast("Admin account required");
   const report = state.reports.find((item) => item.id === reportId);
   if (!report) return;
   report.status = takedownBook ? "takedown" : "dismissed";
@@ -1201,7 +1289,7 @@ async function resolveReport(reportId, takedownBook) {
     saveLocalData();
   }
   renderAll();
-  toast(takedownBook ? "Book taken down and report closed" : "Report dismissed");
+  toast(takedownBook ? "Book taken down" : "Report dismissed");
 }
 
 function resetBookForm() {
@@ -1209,9 +1297,11 @@ function resetBookForm() {
   delete els.bookForm.dataset.editId;
   state.pendingUploadAnalysis = null;
   state.pendingUploadFile = null;
+  state.formSections = [{ title: "Section 1", text: "" }];
+  renderSectionInputs();
   els.autoDetectBox.classList.add("hidden");
-  els.bookFormHeading.textContent = "Smart Author Upload";
-  els.bookSubmitBtn.textContent = "Upload & Route to Folder";
+  els.bookFormHeading.textContent = "Upload Book (Section-Wise)";
+  els.bookSubmitBtn.textContent = "Upload Book";
   els.cancelEditBtn.classList.add("hidden");
 }
 
@@ -1226,26 +1316,29 @@ function editBook(bookId) {
   els.bookTags.value = (book.tags || []).join(", ");
   els.bookLanguage.value = book.language || "";
   els.bookDescription.value = book.description;
-  els.bookContentText.value = (book.chapters || []).map((ch) => ch.text).join("\n---\n");
+  state.formSections = normalizeChapters(book).map((ch, idx) => ({
+    title: ch.title || `Section ${idx + 1}`,
+    text: ch.text || ""
+  }));
+  renderSectionInputs();
   els.rightsCheck.checked = true;
   els.bookForm.dataset.editId = bookId;
-  els.bookFormHeading.textContent = "Edit Book / File";
+  els.bookFormHeading.textContent = "Edit Book";
   els.bookSubmitBtn.textContent = "Save Changes";
   els.cancelEditBtn.classList.remove("hidden");
   setView("author");
   els.bookForm.scrollIntoView({ behavior: "smooth", block: "start" });
-  toast("Editing item. Update fields and save.");
+  toast("Loaded into editor");
 }
 
 function buildHighlightedHtml(rawText, pageHighlights) {
   let html = escapeHtml(rawText);
   const snippets = [...new Set(pageHighlights.map((h) => h.text).filter(Boolean))]
     .sort((a, b) => b.length - a.length);
-
   snippets.forEach((snippet) => {
-    const escapedSnippet = escapeHtml(snippet);
-    if (escapedSnippet && html.includes(escapedSnippet)) {
-      html = html.split(escapedSnippet).join(`<mark class="inline-highlight">${escapedSnippet}</mark>`);
+    const escaped = escapeHtml(snippet);
+    if (escaped && html.includes(escaped)) {
+      html = html.split(escaped).join(`<mark class="inline-highlight">${escaped}</mark>`);
     }
   });
   return html;
@@ -1254,31 +1347,24 @@ function buildHighlightedHtml(rawText, pageHighlights) {
 function updateReaderHeaderButtons() {
   const book = state.books.find((item) => item.id === state.currentBookId);
   if (!book) return;
-  const saved = isSaved(book.id);
-  els.readerSaveBtn.textContent = saved ? "Saved" : "Add to Library";
+  els.readerSaveBtn.textContent = isSaved(book.id) ? "Saved" : "Save";
 }
 
 function renderSlideCard(chapter, pageHighlights) {
   const slide = chapter.slide;
   const card = document.createElement("div");
   card.className = "slide-card";
-
   const bulletsHtml = (slide.bullets || []).length
     ? `<ul class="slide-bullets">${slide.bullets.map((b) => `<li>${buildHighlightedHtml(b, pageHighlights)}</li>`).join("")}</ul>`
     : "";
-
   const imagesHtml = (slide.images || []).length
     ? `<div class="slide-media">${slide.images.map((src) => `<img src="${src}" alt="Slide visual" />`).join("")}</div>`
     : "";
-
-  const notesHtml = slide.notes
-    ? `<div class="slide-notes"><strong>Speaker Notes:</strong> ${escapeHtml(slide.notes)}</div>`
-    : "";
-
+  const notesHtml = slide.notes ? `<div class="slide-notes"><strong>Notes:</strong> ${escapeHtml(slide.notes)}</div>` : "";
   card.innerHTML = `
     <div class="slide-header">
       <span class="badge badge-info">Slide ${slide.number || 1}</span>
-      <small>Built-in Presentation Viewer</small>
+      <small>Built-in Slide Viewer</small>
     </div>
     <h2 class="slide-title">${buildHighlightedHtml(slide.title || chapter.title, pageHighlights)}</h2>
     ${bulletsHtml}
@@ -1299,16 +1385,12 @@ async function renderReaderBook(book) {
   state.currentPage = Math.max(0, Math.min(state.currentPage, chapters.length - 1));
   const chapter = chapters[state.currentPage];
   const pct = Math.round(((state.currentPage + 1) / chapters.length) * 100);
-
-  const remainingWords = chapters
-    .slice(state.currentPage)
-    .reduce((sum, ch) => sum + String(ch.text || "").trim().split(/\s+/).filter(Boolean).length, 0);
+  const remainingWords = chapters.slice(state.currentPage).reduce((sum, ch) => sum + String(ch.text || "").trim().split(/\s+/).filter(Boolean).length, 0);
   const minsLeft = Math.max(1, Math.ceil(remainingWords / 200));
 
-  const formatLabel = (book.doc_format || "text").toUpperCase();
-  els.readerFormatBadge.textContent = `Universal Reader • ${formatLabel} • 📁 ${book.folder_path || "library"}`;
+  els.readerFormatBadge.textContent = `${(book.doc_format || "text").toUpperCase()} • ${book.category}`;
   els.readerTitle.textContent = book.title;
-  els.readerMeta.textContent = `${book.author} • ${book.category} • Page ${state.currentPage + 1} of ${chapters.length} (${pct}%) • ~${minsLeft} min left`;
+  els.readerMeta.textContent = `${book.author} • Section ${state.currentPage + 1} of ${chapters.length} (${pct}%) • ~${minsLeft} min left`;
   els.readerProgressBar.style.width = `${pct}%`;
   els.readerPane.innerHTML = "";
   els.chapterList.innerHTML = "";
@@ -1318,7 +1400,7 @@ async function renderReaderBook(book) {
     const button = document.createElement("button");
     button.className = index === state.currentPage ? "secondary chapter-btn active-chip" : "secondary chapter-btn";
     button.type = "button";
-    button.textContent = item.title || `Chapter ${index + 1}`;
+    button.textContent = item.title || `Section ${index + 1}`;
     button.addEventListener("click", () => {
       state.currentPage = index;
       renderReaderBook(book);
@@ -1343,15 +1425,10 @@ async function renderReaderBook(book) {
       iframe.title = book.title;
       els.readerPane.append(iframe);
     } else {
-      const empty = document.createElement("div");
-      empty.className = "empty-state";
-      empty.innerHTML = `<h3>PDF file unavailable</h3><p>Re-upload the PDF file in Author Studio to preview it inline.</p>`;
-      els.readerPane.append(empty);
+      els.readerPane.innerHTML = '<div class="empty-state"><h3>PDF file unavailable</h3><p>Sign in or re-upload the PDF file to preview inline.</p></div>';
     }
   } else {
-    const pageHighlights = state.highlights.filter(
-      (item) => item.book_id === book.id && Number(item.page || 0) === state.currentPage
-    );
+    const pageHighlights = state.highlights.filter((item) => item.book_id === book.id && Number(item.page || 0) === state.currentPage);
     if (chapter.slide) {
       els.readerPane.append(renderSlideCard(chapter, pageHighlights));
     } else {
@@ -1370,31 +1447,26 @@ function renderReaderSearch(book) {
   const query = els.readerSearchInput.value.trim().toLowerCase();
   els.readerSearchResults.innerHTML = "";
   if (!query || !book) return;
-
-  const chapters = normalizeChapters(book);
   const matches = [];
-  chapters.forEach((ch, idx) => {
+  normalizeChapters(book).forEach((ch, idx) => {
     const text = String(ch.text || "");
     const pos = text.toLowerCase().indexOf(query);
     if (pos !== -1) {
-      const start = Math.max(0, pos - 24);
-      const snippet = text.slice(start, pos + query.length + 40).replace(/\s+/g, " ");
+      const snippet = text.slice(Math.max(0, pos - 20), pos + query.length + 36).replace(/\s+/g, " ");
       matches.push({ idx, snippet });
     }
   });
-
   if (!matches.length) {
-    els.readerSearchResults.innerHTML = '<div class="empty-inline">No matches in this document.</div>';
+    els.readerSearchResults.innerHTML = '<div class="empty-inline">No matches found.</div>';
     return;
   }
-
-  matches.forEach((match) => {
+  matches.forEach((m) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "secondary chapter-btn";
-    btn.textContent = `P.${match.idx + 1}: ...${match.snippet}...`;
+    btn.textContent = `S.${m.idx + 1}: ...${m.snippet}...`;
     btn.addEventListener("click", () => {
-      state.currentPage = match.idx;
+      state.currentPage = m.idx;
       renderReaderBook(book);
       saveProgress();
     });
@@ -1409,13 +1481,9 @@ async function openReader(bookId) {
   state.currentBookId = bookId;
   state.currentPage = Number(state.progress[bookId]?.page || 0);
   book.views = Number(book.views || 0) + 1;
-
-  if (isSaved(bookId) && getShelf(bookId) === "want") {
-    state.shelves[bookId] = "reading";
-  }
-
-  if (supabaseClient) {
-    await supabaseClient.from("books").update({ views: book.views }).eq("id", bookId);
+  if (isSaved(bookId) && getShelf(bookId) === "want") state.shelves[bookId] = "reading";
+  if (supabaseClient && book.status === "approved") {
+    await supabaseClient.rpc("increment_book_views", { book_uuid: bookId });
   }
   await saveProgress(false);
   saveLocalData();
@@ -1427,24 +1495,11 @@ async function openReader(bookId) {
 function createSideEntry({ label, highlight = false, onJump, onDelete }) {
   const row = document.createElement("div");
   row.className = `mini-item${highlight ? " highlight" : ""}`;
-  const inner = document.createElement("div");
-  inner.className = "mini-row";
-
-  const jumpBtn = document.createElement("button");
-  jumpBtn.type = "button";
-  jumpBtn.className = "mini-link";
+  row.innerHTML = '<div class="mini-row"><button type="button" class="mini-link"></button><button type="button" class="mini-del" aria-label="Delete">×</button></div>';
+  const jumpBtn = row.querySelector(".mini-link");
   jumpBtn.textContent = label;
   jumpBtn.addEventListener("click", onJump);
-
-  const delBtn = document.createElement("button");
-  delBtn.type = "button";
-  delBtn.className = "mini-del";
-  delBtn.setAttribute("aria-label", "Delete");
-  delBtn.textContent = "×";
-  delBtn.addEventListener("click", onDelete);
-
-  inner.append(jumpBtn, delBtn);
-  row.append(inner);
+  row.querySelector(".mini-del").addEventListener("click", onDelete);
   return row;
 }
 
@@ -1456,64 +1511,37 @@ function renderReaderSide() {
   els.noteList.innerHTML = "";
 
   const bookBookmarks = state.bookmarks.filter((item) => item.book_id === bookId);
-  if (!bookBookmarks.length) {
-    els.bookmarkList.innerHTML = '<div class="empty-inline">No bookmarks yet.</div>';
-  }
+  if (!bookBookmarks.length) els.bookmarkList.innerHTML = '<div class="empty-inline">None yet.</div>';
   bookBookmarks.forEach((item) => {
-    const pageIdx = Number(item.page || 0);
-    els.bookmarkList.append(
-      createSideEntry({
-        label: `Page ${pageIdx + 1}`,
-        onJump: () => {
-          if (!book) return;
-          state.currentPage = pageIdx;
-          renderReaderBook(book);
-          saveProgress();
-        },
-        onDelete: () => deleteBookmark(item.id)
-      })
-    );
+    const idx = Number(item.page || 0);
+    els.bookmarkList.append(createSideEntry({
+      label: `Section ${idx + 1}`,
+      onJump: () => { if (!book) return; state.currentPage = idx; renderReaderBook(book); saveProgress(); },
+      onDelete: () => deleteBookmark(item.id)
+    }));
   });
 
   const bookHighlights = state.highlights.filter((item) => item.book_id === bookId);
-  if (!bookHighlights.length) {
-    els.highlightList.innerHTML = '<div class="empty-inline">Select text and click Highlight.</div>';
-  }
+  if (!bookHighlights.length) els.highlightList.innerHTML = '<div class="empty-inline">Select text & click Highlight.</div>';
   bookHighlights.forEach((item) => {
-    const pageIdx = Number(item.page || 0);
-    els.highlightList.append(
-      createSideEntry({
-        label: `P.${pageIdx + 1}: "${item.text}"`,
-        highlight: true,
-        onJump: () => {
-          if (!book) return;
-          state.currentPage = pageIdx;
-          renderReaderBook(book);
-          saveProgress();
-        },
-        onDelete: () => deleteHighlight(item.id)
-      })
-    );
+    const idx = Number(item.page || 0);
+    els.highlightList.append(createSideEntry({
+      label: `S.${idx + 1}: "${item.text}"`,
+      highlight: true,
+      onJump: () => { if (!book) return; state.currentPage = idx; renderReaderBook(book); saveProgress(); },
+      onDelete: () => deleteHighlight(item.id)
+    }));
   });
 
   const bookNotes = state.notes.filter((item) => item.book_id === bookId);
-  if (!bookNotes.length) {
-    els.noteList.innerHTML = '<div class="empty-inline">No notes yet.</div>';
-  }
+  if (!bookNotes.length) els.noteList.innerHTML = '<div class="empty-inline">None yet.</div>';
   bookNotes.forEach((item) => {
-    const pageIdx = Number(item.page || 0);
-    els.noteList.append(
-      createSideEntry({
-        label: `P.${pageIdx + 1}: ${item.note}`,
-        onJump: () => {
-          if (!book) return;
-          state.currentPage = pageIdx;
-          renderReaderBook(book);
-          saveProgress();
-        },
-        onDelete: () => deleteNote(item.id)
-      })
-    );
+    const idx = Number(item.page || 0);
+    els.noteList.append(createSideEntry({
+      label: `S.${idx + 1}: ${item.note}`,
+      onJump: () => { if (!book) return; state.currentPage = idx; renderReaderBook(book); saveProgress(); },
+      onDelete: () => deleteNote(item.id)
+    }));
   });
 }
 
@@ -1530,12 +1558,8 @@ async function saveProgress(persistLocal = true) {
     updated_at: new Date().toISOString()
   };
   state.progress[state.currentBookId] = payload;
-
-  if (isSaved(state.currentBookId) && pct >= 100 && getShelf(state.currentBookId) !== "finished") {
-    state.shelves[state.currentBookId] = "finished";
-  }
-
-  if (supabaseClient && state.user && state.user.id !== "guest") {
+  if (isSaved(state.currentBookId) && pct >= 100) state.shelves[state.currentBookId] = "finished";
+  if (supabaseClient && !isGuest()) {
     await supabaseClient.from("reading_progress").upsert(payload, { onConflict: "user_id,book_id" });
   }
   if (persistLocal) {
@@ -1547,23 +1571,14 @@ async function saveProgress(persistLocal = true) {
 
 async function addBookmark() {
   if (!state.currentBookId) return toast("Open a book first");
-  const existing = state.bookmarks.find(
-    (item) => item.book_id === state.currentBookId && Number(item.page || 0) === state.currentPage
-  );
+  const existing = state.bookmarks.find((item) => item.book_id === state.currentBookId && Number(item.page || 0) === state.currentPage);
   if (existing) {
     await deleteBookmark(existing.id);
-    toast("Bookmark removed");
-    return;
+    return toast("Bookmark removed");
   }
-  const payload = {
-    id: crypto.randomUUID(),
-    user_id: currentUserId(),
-    book_id: state.currentBookId,
-    page: state.currentPage,
-    created_at: new Date().toISOString()
-  };
+  const payload = { id: crypto.randomUUID(), user_id: currentUserId(), book_id: state.currentBookId, page: state.currentPage, created_at: new Date().toISOString() };
   state.bookmarks.push(payload);
-  if (supabaseClient && state.user && state.user.id !== "guest") await supabaseClient.from("bookmarks").insert(payload);
+  if (supabaseClient && !isGuest()) await supabaseClient.from("bookmarks").insert(payload);
   saveLocalData();
   renderReaderSide();
   renderLibrary();
@@ -1572,7 +1587,7 @@ async function addBookmark() {
 
 async function deleteBookmark(id) {
   state.bookmarks = state.bookmarks.filter((item) => item.id !== id);
-  if (supabaseClient && state.user && state.user.id !== "guest") await supabaseClient.from("bookmarks").delete().eq("id", id);
+  if (supabaseClient && !isGuest()) await supabaseClient.from("bookmarks").delete().eq("id", id);
   saveLocalData();
   renderReaderSide();
   renderLibrary();
@@ -1583,21 +1598,12 @@ async function addHighlight() {
   const selected = String(window.getSelection()).trim();
   if (!selected) return toast("Select text first");
   const snippet = selected.slice(0, 300);
-  const duplicate = state.highlights.some(
-    (item) => item.book_id === state.currentBookId && Number(item.page || 0) === state.currentPage && item.text === snippet
-  );
-  if (duplicate) return toast("Passage already highlighted");
-
-  const payload = {
-    id: crypto.randomUUID(),
-    user_id: currentUserId(),
-    book_id: state.currentBookId,
-    page: state.currentPage,
-    text: snippet,
-    created_at: new Date().toISOString()
-  };
+  if (state.highlights.some((item) => item.book_id === state.currentBookId && Number(item.page || 0) === state.currentPage && item.text === snippet)) {
+    return toast("Already highlighted");
+  }
+  const payload = { id: crypto.randomUUID(), user_id: currentUserId(), book_id: state.currentBookId, page: state.currentPage, text: snippet, created_at: new Date().toISOString() };
   state.highlights.push(payload);
-  if (supabaseClient && state.user && state.user.id !== "guest") await supabaseClient.from("highlights").insert(payload);
+  if (supabaseClient && !isGuest()) await supabaseClient.from("highlights").insert(payload);
   saveLocalData();
   const book = state.books.find((item) => item.id === state.currentBookId);
   if (book) await renderReaderBook(book);
@@ -1607,7 +1613,7 @@ async function addHighlight() {
 
 async function deleteHighlight(id) {
   state.highlights = state.highlights.filter((item) => item.id !== id);
-  if (supabaseClient && state.user && state.user.id !== "guest") await supabaseClient.from("highlights").delete().eq("id", id);
+  if (supabaseClient && !isGuest()) await supabaseClient.from("highlights").delete().eq("id", id);
   saveLocalData();
   const book = state.books.find((item) => item.id === state.currentBookId);
   if (book) await renderReaderBook(book);
@@ -1617,16 +1623,9 @@ async function deleteHighlight(id) {
 async function addNote(event) {
   event.preventDefault();
   if (!state.currentBookId || !els.noteText.value.trim()) return;
-  const payload = {
-    id: crypto.randomUUID(),
-    user_id: currentUserId(),
-    book_id: state.currentBookId,
-    page: state.currentPage,
-    note: els.noteText.value.trim(),
-    created_at: new Date().toISOString()
-  };
+  const payload = { id: crypto.randomUUID(), user_id: currentUserId(), book_id: state.currentBookId, page: state.currentPage, note: els.noteText.value.trim(), created_at: new Date().toISOString() };
   state.notes.push(payload);
-  if (supabaseClient && state.user && state.user.id !== "guest") await supabaseClient.from("notes").insert(payload);
+  if (supabaseClient && !isGuest()) await supabaseClient.from("notes").insert(payload);
   saveLocalData();
   els.noteText.value = "";
   renderReaderSide();
@@ -1636,7 +1635,7 @@ async function addNote(event) {
 
 async function deleteNote(id) {
   state.notes = state.notes.filter((item) => item.id !== id);
-  if (supabaseClient && state.user && state.user.id !== "guest") await supabaseClient.from("notes").delete().eq("id", id);
+  if (supabaseClient && !isGuest()) await supabaseClient.from("notes").delete().eq("id", id);
   saveLocalData();
   renderReaderSide();
   renderLibrary();
@@ -1645,29 +1644,18 @@ async function deleteNote(id) {
 function toggleSpeech() {
   const book = state.books.find((item) => item.id === state.currentBookId);
   if (!book) return toast("Open a book first");
-  if (!("speechSynthesis" in window)) return toast("Text-to-Speech is not supported in this browser");
+  if (!("speechSynthesis" in window)) return toast("Text-to-Speech unavailable");
+  if (state.speaking) return stopSpeech();
 
-  if (state.speaking) {
-    stopSpeech();
-    return;
-  }
-
-  const chapters = normalizeChapters(book);
-  const text = chapters[state.currentPage]?.text || "";
-  if (!text.trim()) return toast("No readable text on this page");
-
+  const text = normalizeChapters(book)[state.currentPage]?.text || "";
+  if (!text.trim()) return toast("No readable text in this section");
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.rate = 1;
-  utterance.onend = () => {
-    state.speaking = false;
-    els.ttsBtn.textContent = "Listen";
-  };
-  utterance.onerror = () => {
+  utterance.onend = utterance.onerror = () => {
     state.speaking = false;
     els.ttsBtn.textContent = "Listen";
   };
   state.speaking = true;
-  els.ttsBtn.textContent = "Stop Audio";
+  els.ttsBtn.textContent = "Stop";
   window.speechSynthesis.cancel();
   window.speechSynthesis.speak(utterance);
 }
@@ -1676,14 +1664,13 @@ async function downloadBook(bookId) {
   const book = state.books.find((item) => item.id === bookId);
   if (!book) return;
   book.downloads = Number(book.downloads || 0) + 1;
-  if (supabaseClient) {
-    await supabaseClient.from("books").update({ downloads: book.downloads }).eq("id", bookId);
+  if (supabaseClient && book.status === "approved") {
+    await supabaseClient.rpc("increment_book_downloads", { book_uuid: bookId });
   }
   saveLocalData();
 
   const blobUrl = await window.SansBookStorage.getFileObjectUrl(book.id);
   const directUrl = book.file_url || book.file_data || blobUrl;
-
   if (directUrl) {
     const a = document.createElement("a");
     a.href = directUrl;
@@ -1692,27 +1679,16 @@ async function downloadBook(bookId) {
     a.click();
     if (blobUrl) setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
   } else {
-    const content = [
-      book.title,
-      `by ${book.author}`,
-      `Category: ${book.category}`,
-      `Folder: ${book.folder_path}`,
-      "",
-      ...normalizeChapters(book).map((ch, idx) => `=== ${ch.title || `Chapter ${idx + 1}`} ===\n\n${ch.text}\n`)
-    ].join("\n");
-    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
+    const content = [book.title, `by ${book.author}`, "", ...normalizeChapters(book).map((ch, idx) => `=== ${ch.title || `Section ${idx + 1}`} ===\n\n${ch.text}\n`)].join("\n");
+    const url = URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `${window.SansBookParser.slugify(book.title)}.txt`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-
   renderAll();
-  if (state.detailBookId === bookId && els.bookDetailDialog.open) {
-    openBookDetails(bookId);
-  }
+  if (state.detailBookId === bookId && els.bookDetailDialog.open) openBookDetails(bookId);
   toast("Download started");
 }
 
@@ -1720,7 +1696,6 @@ function openBookDetails(bookId, colorIndex = 0) {
   const book = state.books.find((item) => item.id === bookId);
   if (!book) return;
   state.detailBookId = bookId;
-
   const pair = coverPairs[colorIndex % coverPairs.length];
   els.detailCover.style.setProperty("--cover-a", pair[0]);
   els.detailCover.style.setProperty("--cover-b", pair[1]);
@@ -1740,8 +1715,8 @@ function openBookDetails(bookId, colorIndex = 0) {
   });
 
   const chapters = normalizeChapters(book);
-  els.detailStats.textContent = `${pluralize(chapters.length, book.doc_format === "pptx" ? "slide" : "chapter")} • ${pluralize(book.views || 0, "view")} • ${pluralize(book.downloads || 0, "download")}`;
-  els.detailFolderPath.textContent = `📁 ${book.folder_path || "repository"}/${book.file_name || ""}`;
+  els.detailStats.textContent = `${pluralize(chapters.length, book.doc_format === "pptx" ? "slide" : "section")} • ${pluralize(book.views || 0, "read")} • ${pluralize(book.downloads || 0, "download")}`;
+  els.detailFolderPath.textContent = `${book.folder_path || "repository"}/${book.file_name || ""}`;
   els.detailShelfSelect.value = getShelf(book.id);
 
   renderBookReviews(bookId);
@@ -1752,19 +1727,15 @@ function renderBookReviews(bookId) {
   const reviews = getBookReviews(bookId);
   const { avg, count } = getAverageRating(bookId);
   els.detailRatingSummary.textContent = count ? `★ ${avg.toFixed(1)} (${pluralize(count, "review")})` : "No ratings yet";
-
   els.detailReviewList.innerHTML = "";
   if (!reviews.length) {
-    els.detailReviewList.innerHTML = '<div class="empty-inline">Be the first to review this book.</div>';
+    els.detailReviewList.innerHTML = '<div class="empty-inline">No reviews yet.</div>';
     return;
   }
   reviews.forEach((review) => {
     const item = document.createElement("div");
     item.className = "list-item";
-    item.innerHTML = `
-      <strong>${"★".repeat(Number(review.rating || 5))} — ${escapeHtml(review.reviewer_name || "Reader")}</strong>
-      <span>${escapeHtml(review.comment || "Rated without comment.")}</span>
-    `;
+    item.innerHTML = `<strong>${"★".repeat(Number(review.rating || 5))} — ${escapeHtml(review.reviewer_name || "Reader")}</strong><span>${escapeHtml(review.comment || "")}</span>`;
     els.detailReviewList.append(item);
   });
 }
@@ -1774,12 +1745,9 @@ async function submitReview(event) {
   if (!state.detailBookId) return;
   const rating = Number(els.reviewRating.value || 5);
   const comment = els.reviewText.value.trim();
-
-  const existingIndex = state.reviews.findIndex(
-    (item) => item.book_id === state.detailBookId && item.user_id === currentUserId()
-  );
+  const idx = state.reviews.findIndex((item) => item.book_id === state.detailBookId && item.user_id === currentUserId());
   const payload = {
-    id: existingIndex >= 0 ? state.reviews[existingIndex].id : crypto.randomUUID(),
+    id: idx >= 0 ? state.reviews[idx].id : crypto.randomUUID(),
     book_id: state.detailBookId,
     user_id: currentUserId(),
     reviewer_name: state.profile?.display_name || state.user?.email || "Guest",
@@ -1787,143 +1755,93 @@ async function submitReview(event) {
     comment,
     created_at: new Date().toISOString()
   };
-
-  if (existingIndex >= 0) state.reviews[existingIndex] = payload;
+  if (idx >= 0) state.reviews[idx] = payload;
   else state.reviews.unshift(payload);
 
-  if (supabaseClient && state.user && state.user.id !== "guest") {
+  if (supabaseClient && !isGuest()) {
     await supabaseClient.from("reviews").upsert(payload, { onConflict: "book_id,user_id" });
   }
   saveLocalData();
   els.reviewText.value = "";
   renderBookReviews(state.detailBookId);
   renderAll();
-  toast("Review saved");
+  toast("Review posted");
+}
+
+function guessUploadContentType(file) {
+  if (file.type) return file.type;
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  return {
+    pdf: "application/pdf",
+    epub: "application/epub+zip",
+    pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    txt: "text/plain; charset=utf-8",
+    md: "text/markdown; charset=utf-8",
+    html: "text/html; charset=utf-8",
+    csv: "text/csv; charset=utf-8",
+    json: "application/json; charset=utf-8"
+  }[ext] || "application/octet-stream";
+}
+
+async function uploadFileToStorage(file, bookId, folderPath = "") {
+  if (!supabaseClient || !file) return null;
+  const cleanFolder = (folderPath || currentUserId()).replace(/^\/+|\/+$/g, "").replace(/[^a-zA-Z0-9/_-]/g, "-");
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+  const storagePath = `${cleanFolder}/${bookId}-${safeName}`;
+  const contentType = guessUploadContentType(file);
+  const { error } = await supabaseClient.storage
+    .from(config.storageBucket || "ebooks")
+    .upload(storagePath, file, { upsert: !isGuest(), contentType });
+  if (error) throw error;
+  const { data } = supabaseClient.storage.from(config.storageBucket || "ebooks").getPublicUrl(storagePath);
+  return { publicUrl: data.publicUrl, storagePath };
 }
 
 async function analyzeSelectedFile(file) {
   if (!file) return;
   try {
-    const authorName = els.bookAuthor.value.trim() || state.profile?.display_name || currentUserId();
+    const authorName = els.bookAuthor.value.trim() || state.profile?.display_name || "Guest";
     const analysis = await window.SansBookParser.detectAndParseFile(file, authorName);
     state.pendingUploadAnalysis = analysis;
     state.pendingUploadFile = file;
 
     if (!els.bookTitle.value.trim()) els.bookTitle.value = analysis.suggestedTitle;
-    if (!els.bookAuthor.value.trim()) els.bookAuthor.value = analysis.suggestedAuthor || state.profile?.display_name || "";
+    if (!els.bookAuthor.value.trim()) els.bookAuthor.value = analysis.suggestedAuthor || (isGuest() ? "Guest" : state.profile?.display_name || "");
     els.bookCategory.value = analysis.category;
     els.bookFolder.value = analysis.folderPath;
     if (!els.bookDescription.value.trim()) {
-      els.bookDescription.value = `${analysis.kindLabel} (${analysis.fileName}) uploaded to ${analysis.category}.`;
+      els.bookDescription.value = `${analysis.kindLabel} (${analysis.fileName}) in ${analysis.category}.`;
     }
     if (analysis.chapters?.length && analysis.docFormat !== "pdf") {
-      els.bookContentText.value = analysis.chapters.map((c) => c.text).join("\n---\n");
+      state.formSections = analysis.chapters.map((ch, idx) => ({
+        title: ch.title || `Section ${idx + 1}`,
+        text: ch.text || "",
+        slide: ch.slide
+      }));
+      renderSectionInputs();
     }
-
     els.autoDetectSummary.textContent = analysis.previewSummary;
     els.autoDetectBox.classList.remove("hidden");
     toast(`Detected ${analysis.kindLabel} -> ${analysis.category}`);
   } catch (err) {
-    toast(`Could not parse file: ${err.message}`);
+    toast(`Could not read file: ${err.message}`);
   }
 }
 
-async function uploadFileToStorage(file, bookId, folderPath = "") {
-  if (!supabaseClient || !file) return null;
-  const cleanFolder = (folderPath || currentUserId()).replace(/^\/+|\/+$/g, "");
-  const path = `${cleanFolder}/${bookId}-${file.name}`.replace(/\s+/g, "-");
-  const { error } = await supabaseClient.storage.from(config.storageBucket || "ebooks").upload(path, file, { upsert: true });
-  if (error) throw error;
-  const { data } = supabaseClient.storage.from(config.storageBucket || "ebooks").getPublicUrl(path);
-  return data.publicUrl;
-}
+async function saveSingleBookPayload(payload, { syncRemote = true, isEdit = false } = {}) {
+  const index = state.books.findIndex((book) => book.id === payload.id);
+  if (index >= 0) state.books[index] = { ...state.books[index], ...payload };
+  else state.books.unshift(payload);
 
-async function handleBookSubmit(event) {
-  event.preventDefault();
-  if (!canAuthor()) return toast("Login as author first");
-  if (!els.rightsCheck.checked) return toast("Confirm publishing rights first");
-
-  const editId = els.bookForm.dataset.editId;
-  const existing = editId ? state.books.find((book) => book.id === editId) : null;
-  const file = els.bookFile.files[0] || state.pendingUploadFile;
-  const bookId = editId || crypto.randomUUID();
-
-  let fileData = existing?.file_data || null;
-  let fileUrl = existing?.file_url || null;
-  let chapters = existing?.chapters || null;
-  let fileType = existing?.file_type || "";
-  let fileName = existing?.file_name || "";
-  let docFormat = existing?.doc_format || "text";
-
-  let analysis = state.pendingUploadAnalysis;
-  const authorVal = els.bookAuthor.value.trim() || state.profile?.display_name || "Author";
-  const categoryVal = els.bookCategory.value.trim() || "General Library";
-
-  if (file && !analysis) {
-    analysis = await window.SansBookParser.detectAndParseFile(file, authorVal);
+  if (isGuest() || payload.status === "pending") {
+    trackGuestUpload(payload);
   }
 
-  const authorSlug = window.SansBookParser.slugify(state.profile?.display_name || authorVal || currentUserId());
-  const secSlug = window.SansBookParser.slugify(categoryVal);
-  let folderPath = els.bookFolder.value.trim() || analysis?.folderPath || `repository/authors/${authorSlug}/${secSlug}/files`;
-  folderPath = folderPath.replace(/^\/+|\/+$/g, "");
-
-  if (file) {
-    fileType = file.type || analysis?.mimeType || "";
-    fileName = file.name || "";
-    docFormat = analysis?.docFormat || "text";
-    chapters = analysis?.chapters || chapters;
-
-    if (supabaseClient) {
-      fileUrl = await uploadFileToStorage(file, bookId, folderPath);
-    } else {
-      const diskUrl = await window.SansBookStorage.saveFileBlob(bookId, file, folderPath);
-      if (diskUrl) fileUrl = diskUrl;
-    }
-  } else if (els.bookContentText.value.trim()) {
-    chapters = window.SansBookParser.chunkPlainText(els.bookContentText.value, "Chapter");
-  }
-
-  const tags = els.bookTags.value
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean);
-
-  const payload = normalizeBook({
-    id: bookId,
-    title: els.bookTitle.value.trim(),
-    author: authorVal,
-    author_slug: authorSlug,
-    category: categoryVal,
-    folder_path: folderPath,
-    license: els.bookLicense.value,
-    doc_format: docFormat,
-    tags,
-    language: els.bookLanguage.value.trim(),
-    description: els.bookDescription.value.trim(),
-    status: existing?.status === "approved" && isAdmin() ? "approved" : (isAdmin() ? "approved" : "pending"),
-    owner_id: existing?.owner_id || currentUserId(),
-    file_name: fileName,
-    file_type: fileType,
-    file_url: fileUrl,
-    file_data: fileData,
-    rights_confirmed: true,
-    views: existing?.views || 0,
-    downloads: existing?.downloads || 0,
-    chapters
-  });
-
-  if (editId && existing) {
-    const index = state.books.findIndex((book) => book.id === editId);
-    state.books[index] = { ...existing, ...payload };
-  } else {
-    state.books.unshift(payload);
-  }
-
-  if (supabaseClient) {
+  if (supabaseClient && syncRemote) {
     const remotePayload = {
       id: payload.id,
-      owner_id: payload.owner_id,
+      owner_id: isGuest() ? null : payload.owner_id,
       title: payload.title,
       author: payload.author,
       category: payload.category,
@@ -1932,34 +1850,251 @@ async function handleBookSubmit(event) {
       license: payload.license,
       doc_format: payload.doc_format,
       folder_path: payload.folder_path,
+      storage_path: payload.storage_path || null,
+      file_size: payload.file_size || 0,
       description: payload.description,
-      status: payload.status,
-      file_name: payload.file_name,
-      file_type: payload.file_type,
-      file_url: payload.file_url,
+      status: isAdmin() ? payload.status : "pending",
+      file_name: payload.file_name || null,
+      file_type: payload.file_type || null,
+      file_url: payload.file_url || null,
       rights_confirmed: true,
       chapters: payload.chapters,
       views: payload.views,
       downloads: payload.downloads
     };
-    const { error } = await supabaseClient.from("books").upsert(remotePayload);
-    if (error) return toast(`Supabase error: ${error.message}`);
-    await loadRemoteData();
-  } else {
+    const { error } = isEdit
+      ? await supabaseClient.from("books").update(remotePayload).eq("id", payload.id)
+      : await supabaseClient.from("books").insert(remotePayload);
+    if (error) throw error;
+  } else if (!supabaseClient) {
     saveLocalData();
   }
+}
 
-  resetBookForm();
+async function processAndStoreFile(file, { authorVal, licenseVal, relativePath = "" } = {}) {
+  const bookId = crypto.randomUUID();
+  const analysis = await window.SansBookParser.detectAndParseFile(file, authorVal);
+  const authorSlug = window.SansBookParser.slugify(authorVal || "guest");
+
+  let folderPath = analysis.folderPath;
+  if (relativePath && relativePath.includes("/")) {
+    const subDirs = relativePath.split("/").slice(0, -1).map((p) => window.SansBookParser.slugify(p)).filter(Boolean);
+    if (subDirs.length) folderPath = `repository/authors/${authorSlug}/${subDirs.join("/")}/${analysis.typeFolder}`;
+  }
+
+  let fileUrl = null;
+  let storagePath = null;
+  if (supabaseClient) {
+    const uploaded = await uploadFileToStorage(file, bookId, folderPath);
+    if (uploaded) {
+      fileUrl = uploaded.publicUrl;
+      storagePath = uploaded.storagePath;
+    }
+    await window.SansBookStorage.saveFileBlob(bookId, file, folderPath);
+  } else {
+    const diskUrl = await window.SansBookStorage.saveFileBlob(bookId, file, folderPath);
+    if (diskUrl) fileUrl = diskUrl;
+  }
+
+  const payload = normalizeBook({
+    id: bookId,
+    title: analysis.suggestedTitle || file.name,
+    author: analysis.suggestedAuthor || authorVal,
+    author_slug: authorSlug,
+    category: analysis.category,
+    folder_path: folderPath,
+    license: licenseVal || "Original Work (Owned)",
+    doc_format: analysis.docFormat,
+    tags: [analysis.ext, window.SansBookParser.slugify(analysis.category)].filter(Boolean),
+    language: "",
+    description: `${analysis.kindLabel} (${file.name}) uploaded from folder.`,
+    status: isAdmin() ? "approved" : "pending",
+    owner_id: isGuest() ? "guest" : currentUserId(),
+    file_name: file.name,
+    file_type: guessUploadContentType(file),
+    file_url: fileUrl,
+    storage_path: storagePath,
+    file_size: Number(file.size || 0),
+    rights_confirmed: true,
+    views: 0,
+    downloads: 0,
+    chapters: analysis.chapters
+  });
+
+  await saveSingleBookPayload(payload, { syncRemote: true });
+  return payload;
+}
+
+async function handleFolderUpload(fileEntries) {
+  if (!els.rightsCheck.checked) {
+    if (!window.confirm("Confirm publishing rights for all files in this folder?")) return toast("Rights confirmation required");
+    els.rightsCheck.checked = true;
+  }
+
+  const validEntries = fileEntries.filter(({ file }) => {
+    const ext = (file.name.split(".").pop() || "").toLowerCase();
+    return SUPPORTED_UPLOAD_EXTS.has(ext) && !file.name.startsWith(".");
+  });
+  if (!validEntries.length) return toast("No supported files found in that folder.");
+
+  const authorVal = els.bookAuthor.value.trim() || (isGuest() ? "Guest" : state.profile?.display_name || "Author");
+  const licenseVal = els.bookLicense.value || "Original Work (Owned)";
+  els.batchUploadStatus.classList.remove("hidden");
+  els.uploadFolderBtn.disabled = true;
+
+  let ok = 0;
+  let failed = 0;
+  let lastError = "";
+  for (let i = 0; i < validEntries.length; i++) {
+    const { file, relativePath } = validEntries[i];
+    els.batchStatusTitle.textContent = `Uploading (${i + 1} / ${validEntries.length})`;
+    els.batchStatusDetail.textContent = `${relativePath || file.name}`;
+    try {
+      await processAndStoreFile(file, { authorVal, licenseVal, relativePath });
+      ok++;
+    } catch (err) {
+      failed++;
+      lastError = err?.message || String(err);
+      console.error("Folder upload error:", file.name, err);
+    }
+  }
+
+  if (supabaseClient) await loadRemoteData();
+  else saveLocalData();
   renderAll();
-  setView("author");
-  toast(payload.status === "approved" ? `Published to ${payload.folder_path}` : `Saved to ${payload.folder_path} (pending review)`);
+  els.uploadFolderBtn.disabled = false;
+  els.folderInput.value = "";
+  els.batchStatusTitle.textContent = "Folder Upload Complete";
+  els.batchStatusDetail.textContent = `Saved ${pluralize(ok, "file")}${failed ? ` (${failed} failed: ${lastError})` : ""}.`;
+  toast(ok ? `Uploaded ${pluralize(ok, "file")}` : `Upload failed: ${lastError}`);
+}
+
+async function readDirectoryEntry(entry, prefix = "") {
+  if (entry.isFile) {
+    return new Promise((resolve) => entry.file((file) => resolve([{ file, relativePath: `${prefix}${file.name}` }]), () => resolve([])));
+  }
+  if (entry.isDirectory) {
+    const reader = entry.createReader();
+    const all = [];
+    const readBatch = () => new Promise((resolve) => {
+      reader.readEntries(async (batch) => {
+        if (!batch.length) return resolve();
+        for (const child of batch) all.push(...(await readDirectoryEntry(child, `${prefix}${entry.name}/`)));
+        await readBatch();
+        resolve();
+      }, () => resolve());
+    });
+    await readBatch();
+    return all;
+  }
+  return [];
+}
+
+async function handleBookSubmit(event) {
+  event.preventDefault();
+  if (!els.rightsCheck.checked) return toast("Confirm publishing rights first");
+
+  const editId = els.bookForm.dataset.editId;
+  const existing = editId ? state.books.find((book) => book.id === editId) : null;
+  const file = els.bookFile.files[0] || state.pendingUploadFile;
+  const bookId = editId || crypto.randomUUID();
+
+  const nonEmptySections = state.formSections
+    .map((sec, idx) => ({
+      title: (sec.title || "").trim() || `Section ${idx + 1}`,
+      text: (sec.text || "").trim(),
+      ...(sec.slide ? { slide: sec.slide } : {})
+    }))
+    .filter((sec) => sec.text);
+
+  if (!file && !nonEmptySections.length) {
+    return toast("Add text to at least one section or attach a file.");
+  }
+
+  const prevBtnText = els.bookSubmitBtn.textContent;
+  els.bookSubmitBtn.disabled = true;
+  els.bookSubmitBtn.textContent = "Saving...";
+
+  try {
+    let fileUrl = existing?.file_url || null;
+    let storagePath = existing?.storage_path || null;
+    let fileSize = existing?.file_size || 0;
+    let fileType = existing?.file_type || "";
+    let fileName = existing?.file_name || "";
+    let docFormat = existing?.doc_format || "text";
+    let chapters = nonEmptySections.length ? nonEmptySections : existing?.chapters || null;
+
+    let analysis = state.pendingUploadAnalysis;
+    const authorVal = els.bookAuthor.value.trim() || (isGuest() ? "Guest" : state.profile?.display_name || "Author");
+    const categoryVal = els.bookCategory.value.trim() || "General Library";
+    if (file && !analysis) analysis = await window.SansBookParser.detectAndParseFile(file, authorVal);
+
+    const authorSlug = window.SansBookParser.slugify(authorVal);
+    const secSlug = window.SansBookParser.slugify(categoryVal);
+    let folderPath = (els.bookFolder.value.trim() || analysis?.folderPath || `repository/authors/${authorSlug}/${secSlug}/sections`).replace(/^\/+|\/+$/g, "");
+
+    if (file) {
+      fileType = guessUploadContentType(file);
+      fileName = file.name || "";
+      fileSize = Number(file.size || 0);
+      docFormat = analysis?.docFormat || "text";
+      if (!nonEmptySections.length) chapters = analysis?.chapters || chapters;
+
+      if (supabaseClient) {
+        const uploaded = await uploadFileToStorage(file, bookId, folderPath);
+        if (uploaded) {
+          fileUrl = uploaded.publicUrl;
+          storagePath = uploaded.storagePath;
+        }
+      }
+      const diskUrl = await window.SansBookStorage.saveFileBlob(bookId, file, folderPath);
+      if (diskUrl && !fileUrl) fileUrl = diskUrl;
+    }
+
+    const payload = normalizeBook({
+      id: bookId,
+      title: els.bookTitle.value.trim(),
+      author: authorVal,
+      author_slug: authorSlug,
+      category: categoryVal,
+      folder_path: folderPath,
+      license: els.bookLicense.value,
+      doc_format: docFormat,
+      tags: els.bookTags.value.split(",").map((t) => t.trim()).filter(Boolean),
+      language: els.bookLanguage.value.trim(),
+      description: els.bookDescription.value.trim(),
+      status: isAdmin() ? "approved" : "pending",
+      owner_id: existing?.owner_id || (isGuest() ? "guest" : currentUserId()),
+      file_name: fileName,
+      file_type: fileType,
+      file_url: fileUrl,
+      storage_path: storagePath,
+      file_size: fileSize,
+      rights_confirmed: true,
+      views: existing?.views || 0,
+      downloads: existing?.downloads || 0,
+      chapters
+    });
+
+    await saveSingleBookPayload(payload, { syncRemote: true, isEdit: Boolean(editId) });
+    if (supabaseClient) await loadRemoteData();
+
+    resetBookForm();
+    renderAll();
+    toast(payload.status === "approved" ? "Published live to Catalog!" : "Uploaded! Ready in My Uploads & sent for review.");
+  } catch (err) {
+    toast(`Upload failed: ${err?.message || err}`);
+  } finally {
+    els.bookSubmitBtn.disabled = false;
+    els.bookSubmitBtn.textContent = els.bookForm.dataset.editId ? prevBtnText : "Upload Book";
+  }
 }
 
 async function submitReport(event) {
   event.preventDefault();
   const payload = {
     id: crypto.randomUUID(),
-    reporter_id: currentUserId(),
+    reporter_id: isGuest() ? null : currentUserId(),
     book_id: els.reportBook.value,
     email: els.reportEmail.value.trim(),
     reason: els.reportReason.value.trim(),
@@ -1967,14 +2102,8 @@ async function submitReport(event) {
     created_at: new Date().toISOString()
   };
   state.reports.unshift(payload);
-  if (supabaseClient) {
-    await supabaseClient.from("reports").insert({
-      ...payload,
-      reporter_id: state.user && state.user.id !== "guest" ? state.user.id : null
-    });
-  } else {
-    saveLocalData();
-  }
+  if (supabaseClient) await supabaseClient.from("reports").insert(payload);
+  else saveLocalData();
   els.reportForm.reset();
   renderAll();
   toast("Report submitted");
@@ -2008,7 +2137,7 @@ async function signup() {
     if (!data?.user) return toast("Check your email to confirm signup.");
     if (!data?.session) {
       setAuthTab("login");
-      return toast("Signup successful! Confirm your email, then Sign In.");
+      return toast("Account created! Confirm your email, then Sign In.");
     }
     state.user = data.user;
     const profile = { id: data.user.id, display_name: displayName, role };
@@ -2024,8 +2153,8 @@ async function signup() {
   }
 
   renderAll();
-  setView(role === "author" ? "author" : "home");
-  toast("Account created & signed in");
+  setView("home");
+  toast(`Welcome, ${displayName}!`);
 }
 
 async function login(event) {
@@ -2045,80 +2174,76 @@ async function login(event) {
     const id = email.toLowerCase();
     const existing = getLocalUsersMap()[id];
     state.user = existing?.user || { id, email };
-    state.profile = existing?.profile || {
-      id,
-      display_name: els.authName.value.trim() || email.split("@")[0],
-      role: "reader"
-    };
+    state.profile = existing?.profile || { id, display_name: email.split("@")[0], role: "reader" };
     saveLocalUserProfile(state.user, state.profile);
     loadLocalData();
   }
 
   renderAll();
-  const role = state.profile?.role;
-  setView(role === "admin" ? "admin" : role === "author" ? "author" : "home");
-  toast(`Signed in as ${state.profile?.display_name} (${role})`);
+  // AUTO-DETECT HIERARCHY: Admin ID automatically enters Admin panel; others go to Home
+  if (isAdmin()) {
+    setView("admin");
+    toast(`Welcome Admin (${state.profile.display_name}) — Admin Panel unlocked`);
+  } else {
+    setView("home");
+    toast(`Signed in as ${state.profile.display_name} (${currentRole()})`);
+  }
 }
 
-async function activateDemoAccount(roleKey, redirectView = null) {
+async function activateDemoAccount(roleKey) {
   const demo = DEMO_ACCOUNTS[roleKey];
   if (!demo) return;
   if (supabaseClient && roleKey !== "guest") {
-    toast("Demo switching works in Local mode. Use email/password for Supabase.");
-    return;
+    return toast("Use real email/password in Cloud Mode.");
   }
-  if (supabaseClient && roleKey === "guest") {
-    await supabaseClient.auth.signOut();
-  }
+  if (supabaseClient && roleKey === "guest") await supabaseClient.auth.signOut();
+
   const usersMap = getLocalUsersMap();
   const stored = usersMap[demo.id];
   state.user = stored?.user || { id: demo.id, email: demo.email };
   state.profile = stored?.profile || { ...demo };
   saveLocalUserProfile(state.user, state.profile);
-  loadLocalData();
-  renderAll();
-  if (redirectView) setView(redirectView);
-  else if (roleKey === "admin") setView("admin");
-  else if (roleKey === "author") setView("author");
-  else if (roleKey === "guest") setView("guest");
-  else setView("home");
-  toast(`Active account: ${state.profile.display_name} (${state.profile.role})`);
-}
+  if (supabaseClient) await loadRemoteData();
+  else loadLocalData();
 
-async function logout() {
-  await activateDemoAccount("guest", "guest");
+  renderAll();
+  setView(isAdmin() ? "admin" : "home");
+  toast(isGuest() ? "Browsing as Guest" : `Signed in as ${state.profile.display_name} (${currentRole()})`);
 }
 
 function bindEvents() {
-  els.navLinks.forEach((link) => {
-    link.addEventListener("click", (event) => {
-      event.preventDefault();
-      setView(link.dataset.view);
-    });
-  });
+  els.navBtns.forEach((btn) => btn.addEventListener("click", () => setView(btn.dataset.view)));
   document.querySelectorAll("[data-go]").forEach((btn) => btn.addEventListener("click", () => setView(btn.dataset.go)));
-  document.querySelector("#browseBtn").addEventListener("click", () => els.searchInput.focus());
   document.querySelector("#openAuthorBtn").addEventListener("click", () => setView("author"));
 
   els.openAuthBtn.addEventListener("click", () => setView("login"));
-  els.guestQuickBtn.addEventListener("click", () => activateDemoAccount("guest", "guest"));
-  els.activateGuestBtn.addEventListener("click", () => activateDemoAccount("guest", "home"));
-  els.logoutBtn.addEventListener("click", logout);
-
+  els.logoutBtn.addEventListener("click", () => activateDemoAccount("guest"));
   els.tabLoginBtn.addEventListener("click", () => setAuthTab("login"));
   els.tabSignupBtn.addEventListener("click", () => setAuthTab("signup"));
   els.authForm.addEventListener("submit", login);
   els.signupSubmitBtn.addEventListener("click", signup);
+  document.querySelectorAll("[data-demo-role]").forEach((btn) => btn.addEventListener("click", () => activateDemoAccount(btn.dataset.demoRole)));
 
-  document.querySelectorAll("[data-demo-role]").forEach((btn) => {
-    btn.addEventListener("click", () => activateDemoAccount(btn.dataset.demoRole));
+  els.siteThemeBtn.addEventListener("click", () => {
+    state.siteTheme = state.siteTheme === "dark" ? "light" : "dark";
+    localStorage.setItem("sansbook.siteTheme", state.siteTheme);
+    applySiteTheme();
+    if (state.siteTheme === "dark" && state.readerTheme === "paper") state.readerTheme = "dark";
+    else if (state.siteTheme === "light" && state.readerTheme === "dark") state.readerTheme = "paper";
+    localStorage.setItem("sansbook.readerTheme", state.readerTheme);
+    applyReaderAppearance();
+    toast(state.siteTheme === "dark" ? "Night mode on" : "Light mode on");
   });
+
+  const openTour = () => els.tourDialog.showModal();
+  els.tourBtn.addEventListener("click", openTour);
+  els.startTourHeroBtn.addEventListener("click", openTour);
+  els.closeTourBtn.addEventListener("click", () => els.tourDialog.close());
+  els.tourBrowseBtn.addEventListener("click", () => { els.tourDialog.close(); setView("home"); });
+  els.tourUploadBtn.addEventListener("click", () => { els.tourDialog.close(); setView("author"); });
 
   els.searchInput.addEventListener("input", renderBooks);
-  els.categoryFilter.addEventListener("change", () => {
-    renderBooks();
-    renderCategories();
-  });
+  els.categoryFilter.addEventListener("change", () => { renderBooks(); renderCategories(); });
   els.sortFilter.addEventListener("change", renderBooks);
   els.clearFiltersBtn.addEventListener("click", () => {
     els.searchInput.value = "";
@@ -2137,52 +2262,54 @@ function bindEvents() {
   });
 
   els.editGoalBtn.addEventListener("click", () => {
-    const next = prompt("How many books would you like to finish?", String(state.readingGoal));
-    const parsed = Number(next);
+    const parsed = Number(prompt("How many books would you like to finish?", String(state.readingGoal)));
     if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 500) {
       state.readingGoal = Math.floor(parsed);
       saveLocalData();
       renderLibrary();
-      toast("Reading goal updated");
+      toast("Goal updated");
     }
+  });
+
+  els.addSectionBtn.addEventListener("click", () => {
+    state.formSections.push({ title: `Section ${state.formSections.length + 1}`, text: "" });
+    renderSectionInputs();
   });
 
   els.bookFile.addEventListener("change", (event) => {
     const file = event.target.files?.[0];
     if (file) analyzeSelectedFile(file);
   });
-  els.dropZone.addEventListener("dragover", (event) => {
-    event.preventDefault();
-    els.dropZone.classList.add("drag-over");
+  els.uploadFolderBtn.addEventListener("click", () => els.folderInput.click());
+  els.folderInput.addEventListener("change", (event) => {
+    const files = [...(event.target.files || [])];
+    if (files.length) handleFolderUpload(files.map((file) => ({ file, relativePath: file.webkitRelativePath || file.name })));
   });
+  els.dropZone.addEventListener("dragover", (event) => { event.preventDefault(); els.dropZone.classList.add("drag-over"); });
   els.dropZone.addEventListener("dragleave", () => els.dropZone.classList.remove("drag-over"));
-  els.dropZone.addEventListener("drop", (event) => {
+  els.dropZone.addEventListener("drop", async (event) => {
     event.preventDefault();
     els.dropZone.classList.remove("drag-over");
+    const items = [...(event.dataTransfer?.items || [])];
+    const entries = items.map((item) => item.webkitGetAsEntry?.()).filter(Boolean);
+    if (entries.some((e) => e.isDirectory) || entries.length > 1) {
+      const collected = [];
+      for (const entry of entries) collected.push(...(await readDirectoryEntry(entry)));
+      if (collected.length) return handleFolderUpload(collected);
+    }
     const file = event.dataTransfer?.files?.[0];
     if (file) analyzeSelectedFile(file);
   });
 
   els.bookForm.addEventListener("submit", handleBookSubmit);
   els.cancelEditBtn.addEventListener("click", resetBookForm);
-  els.authorLoginBtn.addEventListener("click", () => setView("login"));
-  els.makeAuthorBtn.addEventListener("click", () => activateDemoAccount("author", "author"));
-  els.makeAdminBtn.addEventListener("click", () => activateDemoAccount("admin", "admin"));
-
   els.reportForm.addEventListener("submit", submitReport);
   els.noteForm.addEventListener("submit", addNote);
 
   els.closeDetailBtn.addEventListener("click", () => els.bookDetailDialog.close());
-  els.detailShelfSelect.addEventListener("change", () => {
-    if (!state.detailBookId) return;
-    setBookShelf(state.detailBookId, els.detailShelfSelect.value);
-  });
-  els.detailReadBtn.addEventListener("click", () => {
-    if (state.detailBookId) openReader(state.detailBookId);
-  });
-  els.detailDownloadBtn.addEventListener("click", () => {
-    if (state.detailBookId) downloadBook(state.detailBookId);
-  });
+  els.detailShelfSelect.addEventListener("change", () => { if (state.detailBookId) setBookShelf(state.detailBookId, els.detailShelfSelect.value); });
+  els.detailReadBtn.addEventListener("click", () => { if (state.detailBookId) openReader(state.detailBookId); });
+  els.detailDownloadBtn.addEventListener("click", () => { if (state.detailBookId) downloadBook(state.detailBookId); });
   els.detailReportBtn.addEventListener("click", () => {
     if (state.detailBookId) els.reportBook.value = state.detailBookId;
     els.bookDetailDialog.close();
@@ -2208,7 +2335,7 @@ function bindEvents() {
   els.ttsBtn.addEventListener("click", toggleSpeech);
   els.fullscreenBtn.addEventListener("click", () => {
     const active = els.readerShell.classList.toggle("is-fullscreen");
-    els.fullscreenBtn.textContent = active ? "Exit Fullscreen" : "Fullscreen";
+    els.fullscreenBtn.textContent = active ? "Exit" : "Full";
   });
   els.readerSaveBtn.addEventListener("click", () => {
     if (!state.currentBookId) return toast("Open a book first");
@@ -2220,18 +2347,17 @@ function bindEvents() {
     downloadBook(state.currentBookId);
   });
   els.readerSearchInput.addEventListener("input", () => {
-    const book = state.books.find((item) => item.id === state.currentBookId);
-    renderReaderSearch(book);
+    renderReaderSearch(state.books.find((item) => item.id === state.currentBookId));
   });
 
-  const goPrevPage = () => {
+  const goPrev = () => {
     const book = state.books.find((item) => item.id === state.currentBookId);
     if (!book) return;
     state.currentPage = Math.max(0, state.currentPage - 1);
     renderReaderBook(book);
     saveProgress();
   };
-  const goNextPage = () => {
+  const goNext = () => {
     const book = state.books.find((item) => item.id === state.currentBookId);
     if (!book) return;
     state.currentPage = Math.min(normalizeChapters(book).length - 1, state.currentPage + 1);
@@ -2239,28 +2365,21 @@ function bindEvents() {
     saveProgress();
   };
 
-  document.querySelector("#prevPageBtn").addEventListener("click", goPrevPage);
-  document.querySelector("#nextPageBtn").addEventListener("click", goNextPage);
+  document.querySelector("#prevPageBtn").addEventListener("click", goPrev);
+  document.querySelector("#nextPageBtn").addEventListener("click", goNext);
   document.addEventListener("keydown", (event) => {
-    const readerActive = document.querySelector("#readerView").classList.contains("active");
-    if (!readerActive) return;
+    if (!document.querySelector("#readerView").classList.contains("active")) return;
     if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
-    if (event.key === "ArrowLeft") goPrevPage();
-    if (event.key === "ArrowRight") goNextPage();
+    if (event.key === "ArrowLeft") goPrev();
+    if (event.key === "ArrowRight") goNext();
   });
 
-  document.querySelector("#saveProgressBtn").addEventListener("click", async () => {
-    await saveProgress();
-    toast("Progress saved");
-  });
+  document.querySelector("#saveProgressBtn").addEventListener("click", async () => { await saveProgress(); toast("Progress synced"); });
   document.querySelector("#bookmarkBtn").addEventListener("click", addBookmark);
   document.querySelector("#highlightBtn").addEventListener("click", addHighlight);
 
-  document.querySelector("#resetDemoBtn").addEventListener("click", async () => {
-    ["sansbook.books", "sansbook.reports", "sansbook.reviews", "sansbook.seedVersion"].forEach((key) => localStorage.removeItem(key));
-    Object.keys(localStorage)
-      .filter((key) => key.startsWith("sansbook.") && key.includes(currentUserId()))
-      .forEach((key) => localStorage.removeItem(key));
+  els.resetDemoBtn.addEventListener("click", async () => {
+    ["sansbook.books", "sansbook.reports", "sansbook.reviews", "sansbook.seedVersion", "sansbook.guestUploads", "sansbook.guestUploadIds"].forEach((k) => localStorage.removeItem(k));
     await window.SansBookStorage.clearAllBlobs();
     loadLocalData();
     renderAll();
@@ -2274,11 +2393,16 @@ function bindEvents() {
 }
 
 async function init() {
+  renderSectionInputs();
   bindEvents();
   await loadState();
   renderAll();
   const initial = location.hash.replace("#", "");
-  setView(VALID_VIEWS.includes(initial) ? initial : "home");
+  if (initial && VALID_VIEWS.includes(initial)) {
+    setView(initial === "admin" && !isAdmin() ? "home" : initial);
+  } else {
+    setView(isAdmin() ? "admin" : "home");
+  }
 }
 
 init();
