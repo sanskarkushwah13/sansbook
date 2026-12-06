@@ -3,96 +3,143 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SansBook - Online Library &amp; Reader</title>
-    <link rel="stylesheet" href="styles.css?v=9" />
+    <title>SansBook Archive — Universal Digital Library</title>
+    <link rel="stylesheet" href="styles.css?v=12" />
   </head>
   <body>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <div class="site-wrap">
-      <header class="navbar">
+      <!-- ARCHIVE-STYLE TOP NAVIGATION BAR -->
+      <header class="archive-topbar">
         <div class="nav-left">
-          <a class="brand" href="#home" aria-label="SansBook home">
-            <span class="brand-mark">S</span>
+          <a class="brand" href="#home" aria-label="SansBook Archive home">
+            <span class="temple-icon" aria-hidden="true">🏛️</span>
             <span class="brand-text">
-              <strong>SansBook</strong>
+              <strong>SansBook Archive</strong>
               <small id="backendStatus">Connecting...</small>
             </span>
           </a>
 
           <nav class="nav-pills" aria-label="Main navigation">
-            <button class="nav-btn active" type="button" data-view="home">Browse</button>
+            <button class="nav-btn active" type="button" data-view="home">Home</button>
             <button class="nav-btn" type="button" data-view="library">My Shelf</button>
             <button class="nav-btn" type="button" data-view="author">Upload</button>
-            <button class="nav-btn" type="button" data-view="reader">Reader</button>
+            <button class="nav-btn" type="button" data-view="reader">BookReader</button>
             <button id="adminNavBtn" class="nav-btn hidden" type="button" data-view="admin">Admin</button>
           </nav>
         </div>
 
         <div class="nav-right">
-          <button id="tourBtn" class="mini-btn secondary" type="button" title="Take a quick tour">Tour</button>
+          <button id="tourBtn" class="mini-btn secondary" type="button" title="Quick Tour">Tour</button>
           <button id="siteThemeBtn" class="mini-btn secondary" type="button" title="Toggle Night Mode">Night</button>
           <span id="accountLabel" class="account-pill">Guest</span>
-          <button id="openAuthBtn" class="mini-btn" type="button">Login</button>
+          <button id="openAuthBtn" class="mini-btn" type="button">Sign In</button>
           <button id="logoutBtn" class="mini-btn secondary hidden" type="button">Logout</button>
         </div>
       </header>
 
       <main class="main-content">
-        <!-- BROWSE / HOME VIEW -->
+        <!-- ARCHIVE.ORG-STYLE HOME VIEW -->
         <section id="homeView" class="view active">
-          <div class="hero-compact">
-            <div>
-              <p class="eyebrow">Open Online Library</p>
-              <h1>Read &amp; publish books, notes, PDFs, and slides in one place.</h1>
-              <p class="hero-sub">
-                No login required to read or upload section-wise text. Sign in anytime to sync your shelf, or sign in with an Admin ID to unlock moderation automatically.
-              </p>
-            </div>
-            <div class="hero-cta">
-              <button id="openAuthorBtn" class="mini-btn" type="button">Upload Book</button>
-              <button id="startTourHeroBtn" class="mini-btn secondary" type="button">Quick Tour</button>
-              <div class="hero-stat-pill">
-                <strong id="heroShelfCount">0 saved</strong>
-                <small id="heroRepoBadge">0 books live</small>
+          <!-- Centered Archive Search Header + Media Type Strip -->
+          <div class="archive-hero">
+            <div class="archive-hero-title">
+              <span class="temple-badge" aria-hidden="true">🏛️</span>
+              <div>
+                <h1>SansBook Digital Archive</h1>
+                <p>Universal Access to Books, Texts, PDFs &amp; Presentations — Free to Read &amp; Upload.</p>
               </div>
             </div>
-          </div>
 
-          <div id="continueReadingBar" class="continue-bar hidden">
-            <div>
-              <span class="eyebrow">Continue Reading</span>
-              <strong id="continueTitle">Book Title</strong>
-              <small id="continueMeta">Section 1 - 0% complete</small>
+            <div class="archive-search-box" role="search">
+              <input id="searchInput" type="search" placeholder="Search books, authors, sections, or text..." />
+              <select id="searchScope" aria-label="Search scope">
+                <option value="all">All Metadata</option>
+                <option value="title">Titles</option>
+                <option value="author">Authors</option>
+                <option value="text">Full Text</option>
+              </select>
+              <select id="categoryFilter" aria-label="Filter by section">
+                <option value="all">All Sections</option>
+              </select>
+              <select id="sortFilter" aria-label="Sort books">
+                <option value="featured">Featured</option>
+                <option value="views">Most Viewed</option>
+                <option value="rating">Top Rated</option>
+                <option value="downloads">Downloads</option>
+                <option value="title">A-Z</option>
+              </select>
+              <button id="homeAiBtn" class="mini-btn" type="button" title="Ask AI Librarian">Ask AI</button>
             </div>
-            <button id="continueReadBtn" class="mini-btn" type="button">Resume</button>
+
+            <div id="mediaIconStrip" class="media-strip" aria-label="Media and section icons"></div>
           </div>
 
-          <section class="toolbar" aria-label="Book filters">
-            <input id="searchInput" type="search" placeholder="Search title, author, category, or format..." />
-            <select id="categoryFilter" aria-label="Filter by category">
-              <option value="all">All categories</option>
-            </select>
-            <select id="sortFilter" aria-label="Sort books">
-              <option value="featured">Sort: Featured</option>
-              <option value="rating">Sort: Top Rated</option>
-              <option value="views">Sort: Most Read</option>
-              <option value="downloads">Sort: Most Downloaded</option>
-              <option value="title">Sort: Title A-Z</option>
-            </select>
-          </section>
+          <div class="archive-home-layout">
+            <!-- LEFT SIDEBAR: WEBSITE NAME, LOGGED-IN USER, SECTION-WISE BOOKS -->
+            <aside class="archive-side-rail">
+              <div class="rail-card">
+                <div class="rail-brand-head">
+                  <span aria-hidden="true">🏛️</span>
+                  <div>
+                    <strong>SansBook</strong>
+                    <small>Open Library &amp; Reader</small>
+                  </div>
+                </div>
+                <div class="rail-user-box">
+                  <span class="eyebrow">Signed In As</span>
+                  <strong id="railUserName">Guest Visitor</strong>
+                  <small id="railUserRole">Role: Guest (Browse, Read &amp; Upload)</small>
+                  <div class="rail-user-actions">
+                    <button id="railAuthBtn" class="mini-btn" type="button">Sign In / Join</button>
+                    <button id="openAuthorBtn" class="mini-btn secondary" type="button">Upload</button>
+                  </div>
+                </div>
+              </div>
 
-          <div id="categoryChips" class="chip-row" aria-label="Quick categories"></div>
+              <div class="rail-card">
+                <div class="rail-head">
+                  <h3>Books by Section</h3>
+                  <span id="railTotalCount">0</span>
+                </div>
+                <div id="sectionTreeNav" class="section-tree-nav"></div>
+              </div>
 
-          <div class="section-heading">
-            <h2>Library Catalog</h2>
-            <span id="bookCount">0 books</span>
-          </div>
-          <div id="bookGrid" class="book-grid"></div>
-          <div id="emptyHome" class="empty-state hidden">
-            <h3>No matching books</h3>
-            <p>Try another keyword or clear your active filters.</p>
-            <button id="clearFiltersBtn" class="mini-btn secondary" type="button">Clear Filters</button>
+              <div class="rail-card rail-stats-card">
+                <span id="heroShelfCount">0 saved in shelf</span>
+                <small id="heroRepoBadge">0 public items live</small>
+              </div>
+            </aside>
+
+            <!-- RIGHT MAIN AREA: CONTINUE READING + ARCHIVE SECTION COLLECTIONS -->
+            <div class="archive-main-col">
+              <div id="continueReadingBar" class="continue-bar hidden">
+                <div>
+                  <span class="eyebrow">Continue Reading</span>
+                  <strong id="continueTitle">Book Title</strong>
+                  <small id="continueMeta">Page 1 - 0% complete</small>
+                </div>
+                <button id="continueReadBtn" class="mini-btn" type="button">Resume in BookReader</button>
+              </div>
+
+              <div id="categoryChips" class="chip-row" aria-label="Quick section filters"></div>
+
+              <div class="section-heading">
+                <h2>Top Collections &amp; Books</h2>
+                <span id="bookCount">0 items</span>
+              </div>
+
+              <!-- Section-wise grouped or filtered catalog -->
+              <div id="sectionCollections" class="section-collections"></div>
+              <div id="bookGrid" class="book-grid hidden"></div>
+
+              <div id="emptyHome" class="empty-state hidden">
+                <h3>No matching items</h3>
+                <p>Try a different search keyword or clear your filters.</p>
+                <button id="clearFiltersBtn" class="mini-btn secondary" type="button">Show All Sections</button>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -131,49 +178,51 @@
           <div id="libraryGrid" class="book-grid"></div>
           <div id="emptyLibrary" class="empty-state">
             <h3>Your shelf is empty</h3>
-            <p>Save any book from Browse and track your reading progress here.</p>
-            <button class="mini-btn secondary" data-go="home" type="button">Browse Books</button>
+            <p>Save any book from Home and track your reading progress here.</p>
+            <button class="mini-btn secondary" data-go="home" type="button">Browse Archive</button>
           </div>
         </section>
 
-        <!-- READER VIEW -->
+        <!-- ARCHIVE.ORG BOOKREADER VIEW -->
         <section id="readerView" class="view">
-          <div id="readerShell" class="reader-shell">
-            <div class="reader-header">
-              <div class="reader-title-wrap">
-                <p class="eyebrow" id="readerFormatBadge">Reader</p>
-                <h2 id="readerTitle">Choose a book</h2>
-                <span id="readerMeta">Open any book, PDF, PPTX, EPUB, or DOCX to read right here.</span>
-                <div class="progress-track reader-progress-track">
-                  <div id="readerProgressBar" class="progress-fill" style="width: 0%"></div>
-                </div>
+          <div id="readerShell" class="bookreader-shell">
+            <!-- Top BookReader Header -->
+            <div class="br-topbar">
+              <div class="br-title-block">
+                <span class="eyebrow" id="readerFormatBadge">Archive BookReader</span>
+                <h2 id="readerTitle">Choose a book to read</h2>
+                <span id="readerMeta">Open any book, PDF, PPTX, EPUB, or DOCX from Home.</span>
               </div>
-              <div class="reader-controls">
-                <button id="prevPageBtn" class="mini-btn secondary" type="button">Prev</button>
-                <button id="nextPageBtn" class="mini-btn secondary" type="button">Next</button>
-                <button id="decreaseFontBtn" class="mini-btn secondary" type="button" title="Smaller text">A-</button>
-                <button id="increaseFontBtn" class="mini-btn secondary" type="button" title="Larger text">A+</button>
-                <select id="readerThemeSelect" aria-label="Reader theme">
+
+              <div class="br-top-actions">
+                <div class="br-search-inline">
+                  <input id="readerSearchInput" type="search" placeholder="Search inside book..." />
+                </div>
+                <select id="readerThemeSelect" aria-label="Page theme" title="Page paper theme">
                   <option value="paper">Paper</option>
                   <option value="sepia">Sepia</option>
                   <option value="dark">Night</option>
                 </select>
                 <button id="ttsBtn" class="mini-btn secondary" type="button">Listen</button>
-                <button id="fullscreenBtn" class="mini-btn secondary" type="button">Full</button>
+                <button id="readerAiBtn" class="mini-btn" type="button">AI Assistant</button>
+                <button id="readerDrawerBtn" class="mini-btn secondary" type="button">Notes &amp; Contents</button>
                 <button id="readerSaveBtn" class="mini-btn secondary" type="button">Save</button>
                 <button id="readerDownloadBtn" class="mini-btn secondary" type="button">Download</button>
                 <button id="bookmarkBtn" class="mini-btn" type="button">Bookmark</button>
                 <button id="highlightBtn" class="mini-btn" type="button">Highlight</button>
-                <button id="saveProgressBtn" class="mini-btn" type="button">Sync</button>
+                <button id="fullscreenBtn" class="mini-btn secondary" type="button">Full</button>
               </div>
             </div>
-            <div class="reader-layout">
-              <aside class="reader-side">
-                <h3>Find</h3>
-                <input id="readerSearchInput" type="search" placeholder="Search in book..." />
-                <div id="readerSearchResults" class="list compact-list"></div>
 
-                <h3>Sections</h3>
+            <!-- Main Desk Stage + Collapsible Side Drawer -->
+            <div class="br-body">
+              <aside id="readerDrawer" class="br-drawer">
+                <div id="readerSearchResultsWrap" class="hidden">
+                  <h3>Search Matches</h3>
+                  <div id="readerSearchResults" class="list compact-list"></div>
+                </div>
+
+                <h3>Table of Contents</h3>
                 <div id="chapterList" class="list"></div>
 
                 <h3>Bookmarks</h3>
@@ -184,29 +233,92 @@
 
                 <h3>Notes</h3>
                 <form id="noteForm" class="mini-form">
-                  <textarea id="noteText" rows="2" placeholder="Add a note..."></textarea>
+                  <textarea id="noteText" rows="2" placeholder="Add a note for this page..."></textarea>
                   <button class="mini-btn" type="submit">Add Note</button>
                 </form>
                 <div id="noteList" class="list"></div>
               </aside>
-              <div id="readerPane" class="reader-pane theme-paper">
-                <div class="empty-state">
-                  <h3>Select a book to start reading</h3>
-                  <p>Browse the catalog or open one of your uploaded sections.</p>
+
+              <!-- Dark Archive Reading Desk with Edge Flip Buttons -->
+              <div class="br-stage-wrap">
+                <button id="prevEdgeBtn" class="br-edge-arrow left" type="button" aria-label="Previous page" title="Previous page">‹</button>
+                <div id="readerPane" class="br-stage theme-paper">
+                  <div class="empty-state">
+                    <h3>Select a book to open in BookReader</h3>
+                    <p>Supports Two-Page Spread, Single Page, Thumbnail Grid, Zoom, Search &amp; Audio.</p>
+                  </div>
                 </div>
+                <button id="nextEdgeBtn" class="br-edge-arrow right" type="button" aria-label="Next page" title="Next page">›</button>
               </div>
+
+              <!-- AI Reading & LLM Assistant Side Panel -->
+              <aside id="aiPanel" class="br-ai-panel collapsed" aria-label="AI Reading Assistant">
+                <div class="ai-panel-head">
+                  <div>
+                    <strong>AI Reading Assistant</strong>
+                    <small id="aiProviderBadge">Built-In / Cloud Ready</small>
+                  </div>
+                  <div class="button-row">
+                    <button id="aiSettingsBtn" class="mini-btn secondary" type="button">LLM Setup</button>
+                    <button id="closeAiPanelBtn" class="mini-btn secondary icon-btn" type="button" aria-label="Close AI">X</button>
+                  </div>
+                </div>
+                <div class="ai-quick-actions">
+                  <button class="mini-btn secondary" type="button" data-ai-task="summarize_section">Summarize Page</button>
+                  <button class="mini-btn secondary" type="button" data-ai-task="summarize_book">Book Summary</button>
+                  <button class="mini-btn secondary" type="button" data-ai-task="takeaways">Key Takeaways</button>
+                  <button class="mini-btn secondary" type="button" data-ai-task="quiz">Study Quiz</button>
+                  <button class="mini-btn secondary" type="button" data-ai-task="explain">Explain Simply</button>
+                </div>
+                <div id="aiMessages" class="ai-messages">
+                  <div class="ai-msg bot">
+                    <small>AI Assistant</small>
+                    <p>Ask anything about this book, summarize the current page, or generate a study quiz.</p>
+                  </div>
+                </div>
+                <form id="aiChatForm" class="ai-chat-form">
+                  <input id="aiPromptInput" type="text" placeholder="Ask this book a question..." required />
+                  <button class="mini-btn" type="submit">Ask</button>
+                </form>
+              </aside>
+            </div>
+
+            <!-- Classic Archive.org BookReader Bottom Control Bar & Scrubber -->
+            <div class="br-footer">
+              <div class="br-view-modes" role="group" aria-label="BookReader view mode">
+                <button id="mode1UpBtn" class="mini-btn secondary" type="button" title="1-Page View">1-Page</button>
+                <button id="mode2UpBtn" class="mini-btn active-mode" type="button" title="2-Page Book Spread">2-Page</button>
+                <button id="modeThumbBtn" class="mini-btn secondary" type="button" title="Thumbnail Grid">Thumbnails</button>
+              </div>
+
+              <div class="br-scrubber-wrap">
+                <button id="prevPageBtn" class="mini-btn secondary" type="button">‹ Prev</button>
+                <input id="pageScrubber" type="range" min="1" max="1" value="1" aria-label="Page scrubber" />
+                <button id="nextPageBtn" class="mini-btn secondary" type="button">Next ›</button>
+                <span id="brPageIndicator" class="br-page-badge">Page 1 of 1</span>
+              </div>
+
+              <div class="br-zoom-controls">
+                <button id="decreaseFontBtn" class="mini-btn secondary" type="button" title="Zoom out">-</button>
+                <span id="zoomLabel" class="br-zoom-label">100%</span>
+                <button id="increaseFontBtn" class="mini-btn secondary" type="button" title="Zoom in">+</button>
+                <button id="saveProgressBtn" class="mini-btn" type="button">Sync</button>
+              </div>
+            </div>
+            <div class="progress-track br-progress-line">
+              <div id="readerProgressBar" class="progress-fill" style="width: 0%"></div>
             </div>
           </div>
         </section>
 
-        <!-- UPLOAD (OPEN TO EVERYONE — SECTION-WISE TEXT + FILE/FOLDER) -->
+        <!-- UPLOAD VIEW (OPEN TO EVERYONE — SECTION-WISE TEXT + FILE/FOLDER) -->
         <section id="authorView" class="view">
           <div class="admin-layout">
             <form id="bookForm" class="panel">
               <div class="section-heading">
                 <div>
-                  <h2 id="bookFormHeading">Upload Book (Section-Wise)</h2>
-                  <small class="muted-note">Anyone can upload without logging in. Logged-in Admins publish immediately; others go to review.</small>
+                  <h2 id="bookFormHeading">Upload to SansBook Archive</h2>
+                  <small class="muted-note">Anyone can upload section-wise text or files without logging in.</small>
                 </div>
                 <span id="uploadRoleHint" class="badge badge-approved">Open Upload</span>
               </div>
@@ -224,8 +336,8 @@
 
               <div class="form-row-2">
                 <label>
-                  Category / Section
-                  <input id="bookCategory" type="text" required placeholder="Study & Notes, Poetry, Fiction, Tech..." />
+                  Section / Category
+                  <input id="bookCategory" type="text" required placeholder="Poetry, Study & Notes, Tech, Mystery..." />
                 </label>
                 <label>
                   License / Rights
@@ -243,23 +355,24 @@
                 <textarea id="bookDescription" rows="2" required placeholder="What is this book or collection about?"></textarea>
               </label>
 
-              <!-- SECTION-WISE TEXT BUILDER -->
               <div class="sections-builder">
                 <div class="section-heading">
                   <h3>Book Sections (Text)</h3>
-                  <button id="addSectionBtn" class="mini-btn secondary" type="button">+ Add Section</button>
+                  <div class="button-row">
+                    <button id="aiAutoFillBtn" class="mini-btn secondary" type="button">AI Auto-Describe</button>
+                    <button id="addSectionBtn" class="mini-btn secondary" type="button">+ Add Section</button>
+                  </div>
                 </div>
                 <div id="sectionList" class="section-cards"></div>
               </div>
 
-              <!-- OPTIONAL FILE / FOLDER UPLOAD -->
               <details class="optional-upload" open>
                 <summary>Attach a File (.pdf, .pptx, .epub, .docx, .txt) or Upload Full Folder</summary>
                 <div id="dropZone" class="drop-zone">
                   <input id="bookFile" type="file" accept=".pdf,.epub,.pptx,.ppt,.docx,.doc,.txt,.md,.html,.csv,.json" />
                   <div>
                     <strong>Drop or pick a file to auto-fill sections</strong>
-                    <small>Files save into your repository folder automatically.</small>
+                    <small>Files save into your repository folder &amp; Supabase Storage automatically.</small>
                   </div>
                 </div>
                 <div class="upload-actions-row">
@@ -303,7 +416,7 @@
                 <h2>My Uploads &amp; Folders</h2>
                 <span id="authorBookCount">0</span>
               </div>
-              <p class="muted-note">Books you upload appear here right away so you can read or edit them anytime.</p>
+              <p class="muted-note">Books you upload appear here immediately so you can read or edit them anytime.</p>
               <div id="authorBooks" class="stack-list"></div>
               <h3 class="sub-head">Repository Folders (<span id="authorFolderCount">0</span>)</h3>
               <div id="authorRepoTree" class="repo-tree"></div>
@@ -316,7 +429,7 @@
           <div class="admin-layout">
             <div class="panel">
               <div class="section-heading">
-                <h2>Account Login</h2>
+                <h2>Account Sign In</h2>
                 <span id="authModeBadge">Auto-Role Detection</span>
               </div>
 
@@ -341,8 +454,8 @@
                 <label id="authRoleWrap" class="hidden">
                   Account Type
                   <select id="authRole">
-                    <option value="reader">Reader (Library, Shelf &amp; Reviews)</option>
-                    <option value="author">Author (Library + Manage Own Books)</option>
+                    <option value="reader">Reader (Shelf &amp; Sync)</option>
+                    <option value="author">Author (Library + Manage Uploads)</option>
                   </select>
                 </label>
                 <div class="button-row">
@@ -350,8 +463,8 @@
                   <button id="signupSubmitBtn" class="mini-btn hidden" type="button">Create Account</button>
                 </div>
                 <p class="muted-note">
-                  When you sign in, SansBook automatically checks your account hierarchy:
-                  <strong>Admin IDs</strong> automatically open the Admin Dashboard; <strong>Reader/Author IDs</strong> open your personal Library.
+                  When you sign in, SansBook checks your account hierarchy automatically:
+                  <strong>Admin IDs</strong> unlock the Admin console automatically; <strong>Reader/Author IDs</strong> open Home.
                 </p>
               </form>
 
@@ -372,12 +485,12 @@
               </div>
               <div class="hierarchy-list">
                 <div class="list-item">
-                  <strong>Level 0 — Visitor (No Login Needed)</strong>
-                  <span>Browse catalog, read all approved books/PDFs/slides, and submit section-wise text uploads.</span>
+                  <strong>Level 0 — Guest (No Login Needed)</strong>
+                  <span>Browse all sections, read in BookReader (2-Page / 1-Page / Thumbnails), and upload section-wise text or files.</span>
                 </div>
                 <div class="list-item">
                   <strong>Level 1 — Reader ID</strong>
-                  <span>Everything in Visitor + cloud-synced Shelf, Bookmarks, Notes, Highlights, and Reviews.</span>
+                  <span>Everything in Guest + cloud-synced Shelf, Bookmarks, Notes, Highlights, and Reviews.</span>
                 </div>
                 <div class="list-item">
                   <strong>Level 2 — Author ID</strong>
@@ -385,19 +498,19 @@
                 </div>
                 <div class="list-item">
                   <strong>Level 3 — Admin ID (Auto-Detected on Login)</strong>
-                  <span>Full hierarchy access: Admin panel unlocks automatically to approve submissions, preview pending files, manage user roles, and handle reports.</span>
+                  <span>Full hierarchy access: Admin panel unlocks automatically on login to approve submissions, manage roles, and moderate reports.</span>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- ADMIN VIEW (HIDDEN FROM NAV UNLESS LOGGED-IN ID HAS ADMIN HIERARCHY) -->
+        <!-- ADMIN VIEW (HIDDEN UNLESS SIGNED-IN ID HAS ADMIN HIERARCHY) -->
         <section id="adminView" class="view">
           <div id="adminGate" class="empty-state hidden">
             <h3>Admin Access Only</h3>
             <p>Sign in with an Admin-approved ID. SansBook detects Admin accounts automatically on login.</p>
-            <button class="mini-btn" data-go="login" type="button">Go to Login</button>
+            <button class="mini-btn" data-go="login" type="button">Go to Sign In</button>
           </div>
 
           <div id="adminContent" class="admin-stack">
@@ -460,7 +573,7 @@
           </div>
         </section>
 
-        <!-- LEGAL / REPORT VIEW (ACCESSED FROM BOOK DETAILS OR FOOTER) -->
+        <!-- LEGAL / REPORT VIEW -->
         <section id="legalView" class="view">
           <div class="admin-layout">
             <form id="reportForm" class="panel">
@@ -501,7 +614,7 @@
       </main>
 
       <footer class="site-footer">
-        <span>SansBook Online Library — Read &amp; publish legally</span>
+        <span>🏛️ SansBook Digital Archive — Universal Access to Knowledge</span>
         <div class="footer-links">
           <button class="link-btn" type="button" data-go="legal">Legal &amp; Copyright Report</button>
           <button class="link-btn" type="button" data-go="login">Account Hierarchy</button>
@@ -545,7 +658,7 @@
             </div>
 
             <div class="button-row">
-              <button id="detailReadBtn" class="mini-btn" type="button">Read Now</button>
+              <button id="detailReadBtn" class="mini-btn" type="button">Read in BookReader</button>
               <button id="detailDownloadBtn" class="mini-btn secondary" type="button">Download</button>
               <button id="detailReportBtn" class="mini-btn secondary" type="button">Report</button>
             </div>
@@ -585,30 +698,30 @@
     <dialog id="tourDialog" class="modal modal-wide">
       <div class="detail-shell">
         <div class="section-heading">
-          <h2>SansBook Quick Tour</h2>
+          <h2>SansBook Archive Quick Tour</h2>
           <button id="closeTourBtn" class="mini-btn secondary icon-btn" type="button" aria-label="Close">X</button>
         </div>
         <div class="hierarchy-list">
           <div class="list-item">
-            <strong>1. Browse &amp; Read Without Login</strong>
-            <span>On <b>Browse</b>, search or filter any book, PDF, or slide deck and click <b>Read</b> to open it right inside the built-in Reader.</span>
+            <strong>1. Archive-Style Home &amp; Section Directory</strong>
+            <span>Search across titles, authors, or full text, filter by media/section icons, and see who is logged in + every section's books in the left panel.</span>
           </div>
           <div class="list-item">
-            <strong>2. Upload Section-Wise Text (or Files/Folders)</strong>
-            <span>Click <b>Upload</b>, enter a title &amp; category, write your book section-by-section using <b>+ Add Section</b> (or attach a PDF/PPTX/EPUB/Folder), and submit — no login required!</span>
+            <strong>2. Archive BookReader (2-Page Spread, 1-Page &amp; Thumbnails)</strong>
+            <span>Click <b>Read</b> on any book, PDF, PPTX, EPUB, or DOCX to open the BookReader desk with side-by-side 2-Page Spread, Thumbnail Grid, Zoom, Page Scrubber, Search, and Audio Listen.</span>
           </div>
           <div class="list-item">
-            <strong>3. Save to My Shelf &amp; Customize Reader</strong>
-            <span>Save books to <b>My Shelf</b>, switch between <b>Paper / Sepia / Night</b> themes, listen with <b>Listen</b>, and add bookmarks, highlights, or notes.</span>
+            <strong>3. Upload Section-Wise Text or Files Without Login</strong>
+            <span>Click <b>Upload</b> to write section-by-section or attach files/folders — saved straight to your repository and Supabase.</span>
           </div>
           <div class="list-item">
-            <strong>4. Smart Login &amp; Admin Hierarchy</strong>
-            <span>Click <b>Login</b> to sign in. Normal accounts sync your shelf &amp; uploads; <b>Admin IDs</b> are auto-detected and automatically unlock the <b>Admin</b> console for approvals and role hierarchy management.</span>
+            <strong>4. Smart Login &amp; Auto-Admin Hierarchy</strong>
+            <span>Sign in to sync your shelf. Admin IDs automatically unlock the <b>Admin</b> tab and dashboard.</span>
           </div>
         </div>
         <div class="button-row">
-          <button id="tourBrowseBtn" class="mini-btn" type="button">Start Browsing</button>
-          <button id="tourUploadBtn" class="mini-btn secondary" type="button">Try Section Upload</button>
+          <button id="tourBrowseBtn" class="mini-btn" type="button">Explore Archive</button>
+          <button id="tourUploadBtn" class="mini-btn secondary" type="button">Upload Section-Wise</button>
         </div>
       </div>
     </dialog>
@@ -631,7 +744,7 @@
             </div>
           </div>
           <div class="book-actions">
-            <button class="add-btn mini-btn" type="button">Add</button>
+            <button class="add-btn mini-btn" type="button">Save</button>
             <button class="read-btn mini-btn secondary" type="button">Read</button>
             <button class="details-btn mini-btn secondary" type="button">Details</button>
           </div>
@@ -639,10 +752,71 @@
       </article>
     </template>
 
+    <!-- AI LIBRARIAN MODAL -->
+    <dialog id="aiLibrarianDialog" class="modal modal-wide">
+      <div class="detail-shell">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">AI Catalog Assistant</span>
+            <h2>Ask SansBook AI Librarian</h2>
+          </div>
+          <button id="closeAiLibrarianBtn" class="mini-btn secondary icon-btn" type="button" aria-label="Close">X</button>
+        </div>
+        <form id="aiLibrarianForm" class="archive-search-box">
+          <input id="aiLibrarianInput" type="text" required placeholder="e.g. Recommend a book about focus, Stoicism, or AI slides..." />
+          <button class="mini-btn" type="submit">Ask AI</button>
+          <button id="openAiSetupFromLibBtn" class="mini-btn secondary" type="button">LLM Setup</button>
+        </form>
+        <div id="aiLibrarianAnswer" class="ai-msg bot">
+          <small>AI Librarian</small>
+          <p>Ask for book recommendations, topic comparisons, or search across the full archive.</p>
+        </div>
+        <div id="aiLibrarianMatches" class="stack-list"></div>
+      </div>
+    </dialog>
+
+    <!-- LLM PROVIDER SETTINGS MODAL -->
+    <dialog id="aiConfigDialog" class="modal">
+      <form id="aiConfigForm">
+        <div class="section-heading">
+          <h2>AI &amp; LLM Settings</h2>
+          <button id="closeAiConfigBtn" class="mini-btn secondary icon-btn" type="button" aria-label="Close">X</button>
+        </div>
+        <label>
+          AI Provider
+          <select id="aiProviderSelect">
+            <option value="auto">Auto (Supabase Cloud AI if configured, else Built-In AI)</option>
+            <option value="builtin">Built-In Smart AI (Free, Offline, No Key)</option>
+            <option value="gemini">Google Gemini API (Your Key)</option>
+            <option value="openai">OpenAI / Groq / OpenRouter (Your Key)</option>
+            <option value="ollama">Local Ollama (Private on localhost:11434)</option>
+          </select>
+        </label>
+        <label id="aiKeyWrap">
+          API Key (Saved only in your browser localStorage)
+          <input id="aiApiKeyInput" type="password" placeholder="Paste Gemini / OpenAI / Groq key..." />
+        </label>
+        <label id="aiModelWrap">
+          Model Name
+          <input id="aiModelInput" type="text" placeholder="gemini-2.5-flash / gpt-4o-mini / llama3.2" />
+        </label>
+        <label id="aiEndpointWrap">
+          API Endpoint URL (OpenAI-compatible or Ollama)
+          <input id="aiEndpointInput" type="url" placeholder="https://api.openai.com/v1/chat/completions" />
+        </label>
+        <div class="button-row">
+          <button class="mini-btn" type="submit">Save LLM Settings</button>
+          <button id="resetAiConfigBtn" class="mini-btn secondary" type="button">Reset to Auto</button>
+        </div>
+        <p class="muted-note">Keys stay strictly in your browser or on your Supabase Edge Function secrets — never exposed in GitHub code.</p>
+      </form>
+    </dialog>
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="config.js?v=9"></script>
-    <script src="parsers.js?v=9"></script>
-    <script src="storage.js?v=9"></script>
-    <script src="app.js?v=9"></script>
+    <script src="config.js?v=12"></script>
+    <script src="parsers.js?v=12"></script>
+    <script src="storage.js?v=12"></script>
+    <script src="ai.js?v=12"></script>
+    <script src="app.js?v=12"></script>
   </body>
 </html>

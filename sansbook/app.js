@@ -225,8 +225,10 @@ const state = {
   detailBookId: null,
   currentPage: 0,
   currentShelf: "all",
-  readerSize: 18,
+  readerSize: 17,
   readerTheme: "paper",
+  readerViewMode: "2up",
+  drawerOpen: true,
   siteTheme: "light",
   readingGoal: 5,
   user: null,
@@ -249,7 +251,6 @@ const els = {
   accountLabel: document.querySelector("#accountLabel"),
   siteThemeBtn: document.querySelector("#siteThemeBtn"),
   tourBtn: document.querySelector("#tourBtn"),
-  startTourHeroBtn: document.querySelector("#startTourHeroBtn"),
   tourDialog: document.querySelector("#tourDialog"),
   closeTourBtn: document.querySelector("#closeTourBtn"),
   tourBrowseBtn: document.querySelector("#tourBrowseBtn"),
@@ -273,8 +274,16 @@ const els = {
   continueMeta: document.querySelector("#continueMeta"),
   continueReadBtn: document.querySelector("#continueReadBtn"),
   searchInput: document.querySelector("#searchInput"),
+  searchScope: document.querySelector("#searchScope"),
   categoryFilter: document.querySelector("#categoryFilter"),
   sortFilter: document.querySelector("#sortFilter"),
+  mediaIconStrip: document.querySelector("#mediaIconStrip"),
+  railUserName: document.querySelector("#railUserName"),
+  railUserRole: document.querySelector("#railUserRole"),
+  railAuthBtn: document.querySelector("#railAuthBtn"),
+  railTotalCount: document.querySelector("#railTotalCount"),
+  sectionTreeNav: document.querySelector("#sectionTreeNav"),
+  sectionCollections: document.querySelector("#sectionCollections"),
   categoryChips: document.querySelector("#categoryChips"),
   bookGrid: document.querySelector("#bookGrid"),
   emptyHome: document.querySelector("#emptyHome"),
@@ -301,11 +310,22 @@ const els = {
   readerPane: document.querySelector("#readerPane"),
   readerThemeSelect: document.querySelector("#readerThemeSelect"),
   ttsBtn: document.querySelector("#ttsBtn"),
+  readerDrawerBtn: document.querySelector("#readerDrawerBtn"),
+  readerDrawer: document.querySelector("#readerDrawer"),
   fullscreenBtn: document.querySelector("#fullscreenBtn"),
   readerSaveBtn: document.querySelector("#readerSaveBtn"),
   readerDownloadBtn: document.querySelector("#readerDownloadBtn"),
   readerSearchInput: document.querySelector("#readerSearchInput"),
+  readerSearchResultsWrap: document.querySelector("#readerSearchResultsWrap"),
   readerSearchResults: document.querySelector("#readerSearchResults"),
+  prevEdgeBtn: document.querySelector("#prevEdgeBtn"),
+  nextEdgeBtn: document.querySelector("#nextEdgeBtn"),
+  mode1UpBtn: document.querySelector("#mode1UpBtn"),
+  mode2UpBtn: document.querySelector("#mode2UpBtn"),
+  modeThumbBtn: document.querySelector("#modeThumbBtn"),
+  pageScrubber: document.querySelector("#pageScrubber"),
+  brPageIndicator: document.querySelector("#brPageIndicator"),
+  zoomLabel: document.querySelector("#zoomLabel"),
   chapterList: document.querySelector("#chapterList"),
   bookmarkList: document.querySelector("#bookmarkList"),
   highlightList: document.querySelector("#highlightList"),
@@ -383,14 +403,42 @@ const els = {
   reviewForm: document.querySelector("#reviewForm"),
   reviewRating: document.querySelector("#reviewRating"),
   reviewText: document.querySelector("#reviewText"),
-  detailReviewList: document.querySelector("#detailReviewList")
+  detailReviewList: document.querySelector("#detailReviewList"),
+  homeAiBtn: document.querySelector("#homeAiBtn"),
+  readerAiBtn: document.querySelector("#readerAiBtn"),
+  aiPanel: document.querySelector("#aiPanel"),
+  aiProviderBadge: document.querySelector("#aiProviderBadge"),
+  aiSettingsBtn: document.querySelector("#aiSettingsBtn"),
+  closeAiPanelBtn: document.querySelector("#closeAiPanelBtn"),
+  aiMessages: document.querySelector("#aiMessages"),
+  aiChatForm: document.querySelector("#aiChatForm"),
+  aiPromptInput: document.querySelector("#aiPromptInput"),
+  aiAutoFillBtn: document.querySelector("#aiAutoFillBtn"),
+  aiLibrarianDialog: document.querySelector("#aiLibrarianDialog"),
+  closeAiLibrarianBtn: document.querySelector("#closeAiLibrarianBtn"),
+  aiLibrarianForm: document.querySelector("#aiLibrarianForm"),
+  aiLibrarianInput: document.querySelector("#aiLibrarianInput"),
+  openAiSetupFromLibBtn: document.querySelector("#openAiSetupFromLibBtn"),
+  aiLibrarianAnswer: document.querySelector("#aiLibrarianAnswer"),
+  aiLibrarianMatches: document.querySelector("#aiLibrarianMatches"),
+  aiConfigDialog: document.querySelector("#aiConfigDialog"),
+  aiConfigForm: document.querySelector("#aiConfigForm"),
+  closeAiConfigBtn: document.querySelector("#closeAiConfigBtn"),
+  aiProviderSelect: document.querySelector("#aiProviderSelect"),
+  aiKeyWrap: document.querySelector("#aiKeyWrap"),
+  aiApiKeyInput: document.querySelector("#aiApiKeyInput"),
+  aiModelWrap: document.querySelector("#aiModelWrap"),
+  aiModelInput: document.querySelector("#aiModelInput"),
+  aiEndpointWrap: document.querySelector("#aiEndpointWrap"),
+  aiEndpointInput: document.querySelector("#aiEndpointInput"),
+  resetAiConfigBtn: document.querySelector("#resetAiConfigBtn")
 };
 
 const currentUserId = () => state.user?.id || "guest";
 const currentRole = () => state.profile?.role || "guest";
 const hasRole = (minRole) => (ROLE_LEVEL[currentRole()] || 0) >= (ROLE_LEVEL[minRole] || 0);
 const isGuest = () => currentUserId() === "guest" || currentRole() === "guest";
-const isAdmin = () => hasRole("admin");
+const isAdmin = () => !(supabaseClient && isGuest()) && hasRole("admin");
 const pluralize = (count, singular, plural = `${singular}s`) => `${count} ${count === 1 ? singular : plural}`;
 
 const storageKey = (name) => `sansbook.${currentUserId()}.${name}`;
@@ -628,7 +676,8 @@ async function loadState() {
       state.user = data.user;
       await loadProfile();
     } else {
-      loadLocalUser();
+      state.user = { id: DEMO_ACCOUNTS.guest.id, email: DEMO_ACCOUNTS.guest.email };
+      state.profile = { ...DEMO_ACCOUNTS.guest };
     }
     await loadRemoteData();
   } else {
@@ -636,7 +685,8 @@ async function loadState() {
     loadLocalData();
   }
 
-  state.readerSize = Number(localStorage.getItem("sansbook.readerSize") || 18);
+  state.readerSize = Number(localStorage.getItem("sansbook.readerSize") || 17);
+  state.readerViewMode = localStorage.getItem("sansbook.readerViewMode") || "2up";
   state.siteTheme = localStorage.getItem("sansbook.siteTheme") || "light";
   state.readerTheme = localStorage.getItem("sansbook.readerTheme") || (state.siteTheme === "dark" ? "dark" : "paper");
   state.currentBookId = localStorage.getItem(storageKey("currentBookId"));
@@ -656,15 +706,26 @@ function applyReaderAppearance() {
   els.readerPane.classList.remove("theme-paper", "theme-sepia", "theme-dark");
   els.readerPane.classList.add(`theme-${state.readerTheme}`);
   els.readerThemeSelect.value = state.readerTheme;
+  if (els.zoomLabel) {
+    els.zoomLabel.textContent = `${Math.round((state.readerSize / 17) * 100)}%`;
+  }
 }
 
 function updateAccount() {
   const role = currentRole();
   const name = state.profile?.display_name || state.user?.email || "Guest";
   els.accountLabel.textContent = isGuest() ? "Guest" : `${name} (${role})`;
-  els.openAuthBtn.textContent = isGuest() ? "Login" : "Account";
+  els.openAuthBtn.textContent = isGuest() ? "Sign In" : "Account";
   els.logoutBtn.classList.toggle("hidden", isGuest());
   els.adminNavBtn.classList.toggle("hidden", !isAdmin());
+
+  if (els.railUserName) {
+    els.railUserName.textContent = isGuest() ? "Guest Visitor" : name;
+    els.railUserRole.textContent = isGuest()
+      ? "Role: Guest (Read & Upload Open)"
+      : `Role: ${role.toUpperCase()}${isAdmin() ? " • Admin Unlocked" : ""}`;
+    els.railAuthBtn.textContent = isGuest() ? "Sign In / Join" : (isAdmin() ? "Admin Panel" : "Switch Account");
+  }
 
   if (els.uploadRoleHint) {
     els.uploadRoleHint.textContent = isAdmin() ? "Instant Publish (Admin)" : "Open Upload";
@@ -711,14 +772,22 @@ function getAverageRating(bookId) {
 
 function filteredBooks() {
   const query = els.searchInput.value.trim().toLowerCase();
+  const scope = els.searchScope ? els.searchScope.value : "all";
   const category = els.categoryFilter.value;
   const sort = els.sortFilter.value;
 
   const list = approvedBooks().filter((book) => {
     const inCategory = category === "all" || book.category === category;
+    if (!inCategory) return false;
+    if (!query) return true;
+
     const tagStr = (book.tags || []).join(" ");
-    const haystack = `${book.title} ${book.author} ${book.category} ${book.description} ${tagStr} ${book.doc_format || ""}`.toLowerCase();
-    return inCategory && haystack.includes(query);
+    const fullText = normalizeChapters(book).map((c) => `${c.title || ""} ${c.text || ""}`).join(" ");
+    if (scope === "title") return book.title.toLowerCase().includes(query);
+    if (scope === "author") return book.author.toLowerCase().includes(query);
+    if (scope === "text") return fullText.toLowerCase().includes(query);
+    const haystack = `${book.title} ${book.author} ${book.category} ${book.description} ${tagStr} ${book.doc_format || ""} ${fullText}`.toLowerCase();
+    return haystack.includes(query);
   });
 
   if (sort === "views") list.sort((a, b) => (b.views || 0) - (a.views || 0));
@@ -739,10 +808,104 @@ function getProgressPct(book) {
   return Math.min(100, Math.round(((Number(prog.page || 0) + 1) / total) * 100));
 }
 
+const SECTION_ICONS = {
+  Poetry: "📜",
+  Mystery: "🔍",
+  "Science Fiction": "🚀",
+  Philosophy: "🏛️",
+  Fantasy: "✨",
+  Presentations: "📊",
+  "Programming & Tech": "💻",
+  "Study & Notes": "📝",
+  "PDF Library": "📄"
+};
+
+function renderMediaStrip(categories, countsByCat) {
+  if (!els.mediaIconStrip) return;
+  const selected = els.categoryFilter.value || "all";
+  els.mediaIconStrip.innerHTML = "";
+
+  const makePill = (icon, label, val, count) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `media-pill${selected === val ? " active" : ""}`;
+    btn.innerHTML = `<span aria-hidden="true">${icon}</span><span>${escapeHtml(label)}</span><small>(${count})</small>`;
+    btn.addEventListener("click", () => {
+      els.categoryFilter.value = val;
+      renderCategories();
+      renderBooks();
+    });
+    return btn;
+  };
+
+  els.mediaIconStrip.append(makePill("📚", "All Texts", "all", approvedBooks().length));
+  categories.forEach((cat) => {
+    els.mediaIconStrip.append(makePill(SECTION_ICONS[cat] || "📖", cat, cat, countsByCat.get(cat) || 0));
+  });
+}
+
+function renderSideRail(categories, groupedBooks) {
+  if (!els.sectionTreeNav) return;
+  const selected = els.categoryFilter.value || "all";
+  const allApproved = approvedBooks();
+  els.railTotalCount.textContent = `${allApproved.length} total`;
+  els.sectionTreeNav.innerHTML = "";
+
+  const allBtn = document.createElement("button");
+  allBtn.type = "button";
+  allBtn.className = `rail-section-btn${selected === "all" ? " active" : ""}`;
+  allBtn.innerHTML = `<span>📚 All Sections</span><span>${allApproved.length}</span>`;
+  allBtn.addEventListener("click", () => {
+    els.categoryFilter.value = "all";
+    renderCategories();
+    renderBooks();
+  });
+  els.sectionTreeNav.append(allBtn);
+
+  categories.forEach((cat) => {
+    const booksInCat = groupedBooks.get(cat) || [];
+    const group = document.createElement("div");
+    group.className = "rail-section-group";
+
+    const secBtn = document.createElement("button");
+    secBtn.type = "button";
+    secBtn.className = `rail-section-btn${selected === cat ? " active" : ""}`;
+    secBtn.innerHTML = `<span>${SECTION_ICONS[cat] || "📖"} ${escapeHtml(cat)}</span><span>${booksInCat.length}</span>`;
+    secBtn.addEventListener("click", () => {
+      els.categoryFilter.value = cat;
+      renderCategories();
+      renderBooks();
+    });
+
+    const linksBox = document.createElement("div");
+    linksBox.className = "rail-book-links";
+    booksInCat.slice(0, 6).forEach((book) => {
+      const link = document.createElement("button");
+      link.type = "button";
+      link.className = "rail-book-link";
+      link.textContent = `• ${book.title}`;
+      link.title = `${book.title} — Click to read`;
+      link.addEventListener("click", () => openReader(book.id));
+      linksBox.append(link);
+    });
+
+    group.append(secBtn, linksBox);
+    els.sectionTreeNav.append(group);
+  });
+}
+
 function renderCategories() {
   const selected = els.categoryFilter.value || "all";
-  const categories = [...new Set(approvedBooks().map((book) => book.category))].sort();
-  els.categoryFilter.innerHTML = '<option value="all">All categories</option>';
+  const all = approvedBooks();
+  const grouped = new Map();
+  all.forEach((book) => {
+    if (!grouped.has(book.category)) grouped.set(book.category, []);
+    grouped.get(book.category).push(book);
+  });
+  const categories = [...grouped.keys()].sort();
+  const countsByCat = new Map(categories.map((c) => [c, grouped.get(c).length]));
+
+  els.categoryFilter.innerHTML = '<option value="all">All Sections</option>';
   els.categoryChips.innerHTML = "";
 
   const makeChip = (label, val) => {
@@ -752,8 +915,8 @@ function renderCategories() {
     chip.textContent = label;
     chip.addEventListener("click", () => {
       els.categoryFilter.value = val;
-      renderBooks();
       renderCategories();
+      renderBooks();
     });
     return chip;
   };
@@ -767,6 +930,9 @@ function renderCategories() {
     els.categoryChips.append(makeChip(category, category));
   });
   els.categoryFilter.value = categories.includes(selected) ? selected : "all";
+
+  renderMediaStrip(categories, countsByCat);
+  renderSideRail(categories, grouped);
 }
 
 function renderContinueReading() {
@@ -843,10 +1009,53 @@ function makeBookCard(book, index, mode = "browse") {
 
 function renderBooks() {
   const books = filteredBooks();
+  const hasQuery = Boolean(els.searchInput.value.trim());
+  const selectedCat = els.categoryFilter.value;
+  const sortMode = els.sortFilter.value;
+
   els.bookGrid.innerHTML = "";
-  books.forEach((book, index) => els.bookGrid.append(makeBookCard(book, index, "browse")));
-  els.bookCount.textContent = pluralize(books.length, "book");
-  els.heroRepoBadge.textContent = `${approvedBooks().length} books live`;
+  if (els.sectionCollections) els.sectionCollections.innerHTML = "";
+
+  const showGroupedSections = !hasQuery && selectedCat === "all" && sortMode === "featured" && els.sectionCollections;
+
+  if (showGroupedSections && books.length) {
+    els.sectionCollections.classList.remove("hidden");
+    els.bookGrid.classList.add("hidden");
+
+    const bySection = new Map();
+    books.forEach((book) => {
+      if (!bySection.has(book.category)) bySection.set(book.category, []);
+      bySection.get(book.category).push(book);
+    });
+
+    let colorIdx = 0;
+    [...bySection.entries()].sort((a, b) => a[0].localeCompare(b[0])).forEach(([sectionName, items]) => {
+      const box = document.createElement("section");
+      box.className = "collection-group";
+      box.innerHTML = `
+        <div class="collection-group-head">
+          <h3>${SECTION_ICONS[sectionName] || "📖"} ${escapeHtml(sectionName)}</h3>
+          <button class="mini-btn secondary" type="button">View section (${items.length})</button>
+        </div>
+        <div class="book-grid"></div>
+      `;
+      box.querySelector("button").addEventListener("click", () => {
+        els.categoryFilter.value = sectionName;
+        renderCategories();
+        renderBooks();
+      });
+      const grid = box.querySelector(".book-grid");
+      items.forEach((book) => grid.append(makeBookCard(book, colorIdx++, "browse")));
+      els.sectionCollections.append(box);
+    });
+  } else {
+    if (els.sectionCollections) els.sectionCollections.classList.add("hidden");
+    els.bookGrid.classList.remove("hidden");
+    books.forEach((book, index) => els.bookGrid.append(makeBookCard(book, index, "browse")));
+  }
+
+  els.bookCount.textContent = pluralize(books.length, "item");
+  els.heroRepoBadge.textContent = `${approvedBooks().length} public items live`;
   els.emptyHome.classList.toggle("hidden", books.length > 0);
 }
 
@@ -1400,6 +1609,44 @@ function renderSlideCard(chapter, pageHighlights) {
   return card;
 }
 
+function buildBookReaderPageElement(book, chapter, pageIndex, totalPages) {
+  const pageEl = document.createElement("div");
+  pageEl.className = "br-page";
+  const pageHighlights = state.highlights.filter(
+    (item) => item.book_id === book.id && Number(item.page || 0) === pageIndex
+  );
+
+  const head = document.createElement("div");
+  head.className = "br-page-head";
+  head.innerHTML = `<span>${escapeHtml(book.title)}</span><span>${escapeHtml(chapter.title || `Section ${pageIndex + 1}`)}</span>`;
+
+  const body = document.createElement("div");
+  if (chapter.slide) {
+    body.className = "br-page-body";
+    body.append(renderSlideCard(chapter, pageHighlights));
+  } else if (book.doc_format === "md") {
+    body.className = "br-page-body md-body";
+    body.innerHTML = renderMarkdownHtml(chapter.text || "", pageHighlights);
+  } else {
+    body.className = "br-page-body";
+    body.innerHTML = buildHighlightedHtml(chapter.text || "", pageHighlights);
+  }
+
+  const foot = document.createElement("div");
+  foot.className = "br-page-foot";
+  foot.textContent = `Page ${pageIndex + 1} of ${totalPages}`;
+
+  pageEl.append(head, body, foot);
+  return pageEl;
+}
+
+function updateBookReaderModeButtons() {
+  const mode = state.readerViewMode || "2up";
+  if (els.mode1UpBtn) els.mode1UpBtn.classList.toggle("active-mode", mode === "1up");
+  if (els.mode2UpBtn) els.mode2UpBtn.classList.toggle("active-mode", mode === "2up");
+  if (els.modeThumbBtn) els.modeThumbBtn.classList.toggle("active-mode", mode === "thumb");
+}
+
 async function renderReaderBook(book) {
   stopSpeech();
   if (state.activeBlobUrl) {
@@ -1409,26 +1656,33 @@ async function renderReaderBook(book) {
 
   const chapters = normalizeChapters(book);
   state.currentPage = Math.max(0, Math.min(state.currentPage, chapters.length - 1));
-  const chapter = chapters[state.currentPage];
   const pct = Math.round(((state.currentPage + 1) / chapters.length) * 100);
   const remainingWords = chapters.slice(state.currentPage).reduce((sum, ch) => sum + String(ch.text || "").trim().split(/\s+/).filter(Boolean).length, 0);
   const minsLeft = Math.max(1, Math.ceil(remainingWords / 200));
 
-  els.readerFormatBadge.textContent = `${(book.doc_format || "text").toUpperCase()} • ${book.category}`;
+  els.readerFormatBadge.textContent = `Archive BookReader • ${(book.doc_format || "text").toUpperCase()} • ${book.category}`;
   els.readerTitle.textContent = book.title;
-  els.readerMeta.textContent = `${book.author} • Section ${state.currentPage + 1} of ${chapters.length} (${pct}%) • ~${minsLeft} min left`;
+  els.readerMeta.textContent = `${book.author} • Page ${state.currentPage + 1} of ${chapters.length} (${pct}%) • ~${minsLeft} min left`;
   els.readerProgressBar.style.width = `${pct}%`;
   els.readerPane.innerHTML = "";
   els.chapterList.innerHTML = "";
   updateReaderHeaderButtons();
+  updateBookReaderModeButtons();
+
+  if (els.pageScrubber) {
+    els.pageScrubber.min = "1";
+    els.pageScrubber.max = String(chapters.length);
+    els.pageScrubber.value = String(state.currentPage + 1);
+  }
 
   chapters.forEach((item, index) => {
     const button = document.createElement("button");
     button.className = index === state.currentPage ? "secondary chapter-btn active-chip" : "secondary chapter-btn";
     button.type = "button";
-    button.textContent = item.title || `Section ${index + 1}`;
+    button.textContent = `${index + 1}. ${item.title || `Section ${index + 1}`}`;
     button.addEventListener("click", () => {
       state.currentPage = index;
+      if (state.readerViewMode === "thumb") state.readerViewMode = "2up";
       renderReaderBook(book);
       saveProgress();
     });
@@ -1437,6 +1691,7 @@ async function renderReaderBook(book) {
 
   const isPdf = book.doc_format === "pdf" || book.file_type === "application/pdf";
   if (isPdf) {
+    if (els.brPageIndicator) els.brPageIndicator.textContent = `PDF Page ${state.currentPage + 1}`;
     const isLocalDiskUrl = typeof book.file_url === "string" && book.file_url.startsWith("/repository/");
     const canUseDiskUrl = isLocalDiskUrl && ["127.0.0.1", "localhost"].includes(window.location.hostname);
     let pdfSrc = (!isLocalDiskUrl || canUseDiskUrl) ? (book.file_url || book.file_data || null) : null;
@@ -1450,7 +1705,7 @@ async function renderReaderBook(book) {
     if (pdfSrc) {
       const bar = document.createElement("div");
       bar.className = "pdf-toolbar";
-      bar.innerHTML = `<span>PDF Preview (${escapeHtml(book.file_name || "document.pdf")})</span><a class="mini-btn secondary" href="${escapeHtml(pdfSrc)}" target="_blank" rel="noopener">Open Full PDF</a>`;
+      bar.innerHTML = `<span>PDF BookReader (${escapeHtml(book.file_name || "document.pdf")})</span><a class="mini-btn secondary" href="${escapeHtml(pdfSrc)}" target="_blank" rel="noopener">Open Full PDF</a>`;
       const iframe = document.createElement("iframe");
       iframe.src = `${pdfSrc}#page=${state.currentPage + 1}`;
       iframe.title = book.title;
@@ -1458,21 +1713,59 @@ async function renderReaderBook(book) {
     } else {
       els.readerPane.innerHTML = '<div class="empty-state"><h3>PDF file unavailable</h3><p>Re-upload the PDF file to preview inline.</p></div>';
     }
+  } else if (state.readerViewMode === "thumb") {
+    if (els.brPageIndicator) els.brPageIndicator.textContent = `Thumbnails (${chapters.length} pages)`;
+    const grid = document.createElement("div");
+    grid.className = "br-thumbs-grid";
+    chapters.forEach((ch, idx) => {
+      const thumb = document.createElement("button");
+      thumb.type = "button";
+      thumb.className = `br-thumb-card${idx === state.currentPage ? " active" : ""}`;
+      thumb.innerHTML = `
+        <div>
+          <span class="br-thumb-num">Page ${idx + 1}</span>
+          <strong>${escapeHtml(ch.title || `Section ${idx + 1}`)}</strong>
+          <p>${escapeHtml(String(ch.text || "").slice(0, 180))}</p>
+        </div>
+        <small>Click to read</small>
+      `;
+      thumb.addEventListener("click", () => {
+        state.currentPage = idx;
+        state.readerViewMode = "2up";
+        localStorage.setItem("sansbook.readerViewMode", state.readerViewMode);
+        renderReaderBook(book);
+        saveProgress();
+      });
+      grid.append(thumb);
+    });
+    els.readerPane.append(grid);
+  } else if (state.readerViewMode === "1up" || chapters.length === 1) {
+    if (els.brPageIndicator) els.brPageIndicator.textContent = `Page ${state.currentPage + 1} of ${chapters.length}`;
+    const spread = document.createElement("div");
+    spread.className = "br-spread single";
+    spread.append(buildBookReaderPageElement(book, chapters[state.currentPage], state.currentPage, chapters.length));
+    els.readerPane.append(spread);
   } else {
-    const pageHighlights = state.highlights.filter((item) => item.book_id === book.id && Number(item.page || 0) === state.currentPage);
-    if (chapter.slide) {
-      els.readerPane.append(renderSlideCard(chapter, pageHighlights));
-    } else if (book.doc_format === "md") {
-      const article = document.createElement("article");
-      article.className = "book-text md-body";
-      article.innerHTML = renderMarkdownHtml(chapter.text || "", pageHighlights);
-      els.readerPane.append(article);
-    } else {
-      const article = document.createElement("article");
-      article.className = "book-text";
-      article.innerHTML = buildHighlightedHtml(chapter.text || "", pageHighlights);
-      els.readerPane.append(article);
+    // Classic Archive.org Two-Page Book Spread
+    const leftIdx = Math.floor(state.currentPage / 2) * 2;
+    const rightIdx = leftIdx + 1;
+    if (els.brPageIndicator) {
+      els.brPageIndicator.textContent = rightIdx < chapters.length
+        ? `Pages ${leftIdx + 1}-${rightIdx + 1} of ${chapters.length}`
+        : `Page ${leftIdx + 1} of ${chapters.length}`;
     }
+    const spread = document.createElement("div");
+    spread.className = "br-spread";
+    spread.append(buildBookReaderPageElement(book, chapters[leftIdx], leftIdx, chapters.length));
+    if (rightIdx < chapters.length) {
+      spread.append(buildBookReaderPageElement(book, chapters[rightIdx], rightIdx, chapters.length));
+    } else {
+      const blank = document.createElement("div");
+      blank.className = "br-page br-page-blank";
+      blank.innerHTML = "<span>End of Book</span>";
+      spread.append(blank);
+    }
+    els.readerPane.append(spread);
   }
 
   renderReaderSide();
@@ -1482,6 +1775,9 @@ async function renderReaderBook(book) {
 function renderReaderSearch(book) {
   const query = els.readerSearchInput.value.trim().toLowerCase();
   els.readerSearchResults.innerHTML = "";
+  if (els.readerSearchResultsWrap) {
+    els.readerSearchResultsWrap.classList.toggle("hidden", !query);
+  }
   if (!query || !book) return;
   const matches = [];
   normalizeChapters(book).forEach((ch, idx) => {
@@ -1496,13 +1792,17 @@ function renderReaderSearch(book) {
     els.readerSearchResults.innerHTML = '<div class="empty-inline">No matches found.</div>';
     return;
   }
+  if (els.readerDrawer && els.readerDrawer.classList.contains("collapsed")) {
+    els.readerDrawer.classList.remove("collapsed");
+  }
   matches.forEach((m) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "secondary chapter-btn";
-    btn.textContent = `S.${m.idx + 1}: ...${m.snippet}...`;
+    btn.textContent = `P.${m.idx + 1}: ...${m.snippet}...`;
     btn.addEventListener("click", () => {
       state.currentPage = m.idx;
+      if (state.readerViewMode === "thumb") state.readerViewMode = "2up";
       renderReaderBook(book);
       saveProgress();
     });
@@ -1518,14 +1818,15 @@ async function openReader(bookId) {
   state.currentPage = Number(state.progress[bookId]?.page || 0);
   book.views = Number(book.views || 0) + 1;
   if (isSaved(bookId) && getShelf(bookId) === "want") state.shelves[bookId] = "reading";
-  if (supabaseClient && book.status === "approved") {
-    await supabaseClient.rpc("increment_book_views", { book_uuid: bookId });
-  }
-  await saveProgress(false);
   saveLocalData();
   renderAll();
-  await renderReaderBook(book);
+  resetReaderAiPanel(book);
   setView("reader");
+  await renderReaderBook(book);
+  if (supabaseClient && book.status === "approved") {
+    Promise.resolve(supabaseClient.rpc("increment_book_views", { book_uuid: bookId })).catch(() => {});
+  }
+  saveProgress(false).catch(() => {});
 }
 
 function createSideEntry({ label, highlight = false, onJump, onDelete }) {
@@ -2247,12 +2548,238 @@ async function activateDemoAccount(roleKey) {
   toast(isGuest() ? "Browsing as Guest" : `Signed in as ${state.profile.display_name} (${currentRole()})`);
 }
 
+const AI_PROVIDER_LABELS = {
+  auto: "Auto (Cloud / Built-In)",
+  builtin: "Built-In Smart AI",
+  gemini: "Google Gemini",
+  openai: "OpenAI-Compatible",
+  ollama: "Local Ollama",
+  "Built-In Smart AI": "Built-In Smart AI",
+  "Supabase Cloud AI": "Supabase Cloud AI",
+  "Google Gemini": "Google Gemini",
+  "OpenAI-Compatible LLM": "OpenAI-Compatible LLM",
+  "Local Ollama": "Local Ollama"
+};
+
+const AI_TASK_LABELS = {
+  summarize_section: "Summarize this page",
+  summarize_book: "Summarize full book",
+  takeaways: "Key takeaways",
+  quiz: "Generate a study quiz",
+  explain: "Explain simply"
+};
+
+function updateAiProviderBadge(activeProvider = "") {
+  if (!els.aiProviderBadge) return;
+  const cfg = window.SansBookAI?.getConfig?.() || { provider: "auto" };
+  const key = activeProvider || cfg.provider || "auto";
+  els.aiProviderBadge.textContent = AI_PROVIDER_LABELS[key] || key;
+}
+
+function appendAiMessage(sender, text, isUser = false) {
+  if (!els.aiMessages) return null;
+  const card = document.createElement("div");
+  card.className = `ai-msg ${isUser ? "user" : "bot"}`;
+  const roleEl = document.createElement("small");
+  roleEl.textContent = sender;
+  const bodyEl = document.createElement("p");
+  bodyEl.textContent = text;
+  card.append(roleEl, bodyEl);
+  els.aiMessages.append(card);
+  els.aiMessages.scrollTop = els.aiMessages.scrollHeight;
+  return { card, roleEl, bodyEl };
+}
+
+function resetReaderAiPanel(book) {
+  if (!els.aiMessages) return;
+  els.aiMessages.innerHTML = "";
+  const title = book?.title || "this book";
+  appendAiMessage("AI Assistant", `Ready to help with "${title}". Pick a quick action or ask any question.`);
+  updateAiProviderBadge();
+}
+
+function syncAiConfigFieldVisibility() {
+  if (!els.aiProviderSelect) return;
+  const mode = els.aiProviderSelect.value;
+  const showKey = mode === "gemini" || mode === "openai";
+  const showModel = mode === "gemini" || mode === "openai" || mode === "ollama";
+  const showEndpoint = mode === "openai" || mode === "ollama";
+
+  els.aiKeyWrap?.classList.toggle("hidden", !showKey);
+  els.aiModelWrap?.classList.toggle("hidden", !showModel);
+  els.aiEndpointWrap?.classList.toggle("hidden", !showEndpoint);
+
+  if (els.aiModelInput) {
+    if (mode === "gemini") els.aiModelInput.placeholder = "gemini-2.5-flash";
+    else if (mode === "ollama") els.aiModelInput.placeholder = "llama3.2";
+    else els.aiModelInput.placeholder = "gpt-4o-mini";
+  }
+  if (els.aiEndpointInput) {
+    els.aiEndpointInput.placeholder =
+      mode === "ollama" ? "http://localhost:11434" : "https://api.openai.com/v1/chat/completions";
+  }
+}
+
+function openAiConfigDialog() {
+  if (!els.aiConfigDialog || !window.SansBookAI) return;
+  const cfg = window.SansBookAI.getConfig();
+  if (els.aiProviderSelect) els.aiProviderSelect.value = cfg.provider || "auto";
+  if (els.aiApiKeyInput) els.aiApiKeyInput.value = cfg.apiKey || "";
+  if (els.aiModelInput) els.aiModelInput.value = cfg.provider === "ollama" ? cfg.ollamaModel || "" : cfg.model || "";
+  if (els.aiEndpointInput) els.aiEndpointInput.value = cfg.provider === "ollama" ? cfg.ollamaUrl || "" : cfg.endpoint || "";
+  syncAiConfigFieldVisibility();
+  els.aiConfigDialog.showModal();
+}
+
+function handleAiConfigSubmit(event) {
+  event.preventDefault();
+  if (!window.SansBookAI) return;
+  const provider = els.aiProviderSelect?.value || "auto";
+  const modelVal = els.aiModelInput?.value.trim() || "";
+  const endpointVal = els.aiEndpointInput?.value.trim() || "";
+  const next = {
+    provider,
+    apiKey: els.aiApiKeyInput?.value.trim() || ""
+  };
+  if (provider === "ollama") {
+    if (modelVal) next.ollamaModel = modelVal;
+    if (endpointVal) next.ollamaUrl = endpointVal;
+  } else {
+    if (modelVal) next.model = modelVal;
+    if (endpointVal) next.endpoint = endpointVal;
+  }
+  window.SansBookAI.saveConfig(next);
+  updateAiProviderBadge();
+  els.aiConfigDialog?.close();
+  toast(`AI provider set to ${AI_PROVIDER_LABELS[provider] || provider}`);
+}
+
+async function runReaderAiTask(task, customPrompt = "") {
+  const book = state.books.find((item) => item.id === state.currentBookId);
+  if (!book) return toast("Open a book first");
+  if (!window.SansBookAI) return toast("AI module is not loaded");
+
+  els.aiPanel?.classList.remove("collapsed");
+  const label = customPrompt || AI_TASK_LABELS[task] || "Analyze book";
+  appendAiMessage("You", label, true);
+  const pending = appendAiMessage("AI Assistant", "Analyzing book content...");
+
+  try {
+    const res = await window.SansBookAI.runBookAction({
+      task,
+      book,
+      currentPage: state.currentPage,
+      prompt: customPrompt,
+      supabaseClient,
+      isGuest: isGuest()
+    });
+    if (pending) {
+      pending.roleEl.textContent = res.provider || "AI Assistant";
+      pending.bodyEl.textContent = res.reply || "No answer generated.";
+    }
+    updateAiProviderBadge(res.provider);
+  } catch (err) {
+    const msg = err?.message || "AI request failed";
+    if (pending) pending.bodyEl.textContent = `Could not complete AI request: ${msg}`;
+    toast(msg);
+  }
+}
+
+async function handleAiLibrarianSubmit(event) {
+  event.preventDefault();
+  if (!window.SansBookAI) return;
+  const query = els.aiLibrarianInput?.value.trim() || "";
+  if (!query) return;
+
+  const answerEl = els.aiLibrarianAnswer;
+  const matchesEl = els.aiLibrarianMatches;
+  if (answerEl) {
+    answerEl.innerHTML = `<small>Searching Catalog...</small><p>${escapeHtml(`Looking for matches for "${query}"...`)}</p>`;
+  }
+  if (matchesEl) matchesEl.innerHTML = "";
+
+  try {
+    const res = await window.SansBookAI.askLibrarian({
+      books: approvedBooks(),
+      query,
+      supabaseClient,
+      isGuest: isGuest()
+    });
+    if (answerEl) {
+      answerEl.innerHTML = "";
+      const role = document.createElement("small");
+      role.textContent = res.provider || "AI Librarian";
+      const body = document.createElement("p");
+      body.textContent = res.reply || "";
+      answerEl.append(role, body);
+    }
+    if (matchesEl) {
+      const matchedBooks = res.books || [];
+      if (!matchedBooks.length) {
+        matchesEl.innerHTML = '<div class="empty-inline">No direct catalog matches found. Try broader keywords.</div>';
+      } else {
+        matchedBooks.forEach((book) => {
+          const item = document.createElement("div");
+          item.className = "list-item";
+          item.innerHTML = `<strong>${escapeHtml(book.title)}</strong><span>by ${escapeHtml(book.author)} • ${escapeHtml(book.category)} • ${normalizeChapters(book).length} sections</span><div class="button-row" style="margin-top:6px;"><button type="button" class="mini-btn">Read in BookReader</button><button type="button" class="mini-btn secondary">Details</button></div>`;
+          const [readBtn, detailsBtn] = item.querySelectorAll("button");
+          readBtn.addEventListener("click", () => {
+            els.aiLibrarianDialog?.close();
+            openReader(book.id);
+          });
+          detailsBtn.addEventListener("click", () => {
+            els.aiLibrarianDialog?.close();
+            openBookDetails(book.id);
+          });
+          matchesEl.append(item);
+        });
+      }
+    }
+  } catch (err) {
+    if (answerEl) {
+      answerEl.innerHTML = `<small>AI Librarian Error</small><p>${escapeHtml(err?.message || "Unable to search catalog.")}</p>`;
+    }
+  }
+}
+
+async function handleAiAutoFill() {
+  if (!window.SansBookAI) return;
+  const title = els.bookTitle?.value.trim() || "";
+  const hasContent = state.formSections.some((sec) => (sec.text || "").trim().length > 0);
+  if (!title && !hasContent) return toast("Enter a book title or section text first");
+
+  const btn = els.aiAutoFillBtn;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Generating...";
+  }
+  try {
+    const res = await window.SansBookAI.autoFillMetadata({
+      title,
+      sections: state.formSections,
+      supabaseClient,
+      isGuest: isGuest()
+    });
+    if (els.bookDescription && res.description) els.bookDescription.value = res.description;
+    if (els.bookTags && res.tags) els.bookTags.value = res.tags;
+    toast(`Filled using ${res.provider || "AI"}`);
+  } catch (err) {
+    toast(err?.message || "Auto-describe failed");
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "AI Auto-Describe";
+    }
+  }
+}
+
 function bindEvents() {
   els.navBtns.forEach((btn) => btn.addEventListener("click", () => setView(btn.dataset.view)));
   document.querySelectorAll("[data-go]").forEach((btn) => btn.addEventListener("click", () => setView(btn.dataset.go)));
   document.querySelector("#openAuthorBtn").addEventListener("click", () => setView("author"));
 
   els.openAuthBtn.addEventListener("click", () => setView("login"));
+  els.railAuthBtn?.addEventListener("click", () => setView(isAdmin() ? "admin" : "login"));
   els.logoutBtn.addEventListener("click", () => activateDemoAccount("guest"));
   els.tabLoginBtn.addEventListener("click", () => setAuthTab("login"));
   els.tabSignupBtn.addEventListener("click", () => setAuthTab("signup"));
@@ -2273,16 +2800,17 @@ function bindEvents() {
 
   const openTour = () => els.tourDialog.showModal();
   els.tourBtn.addEventListener("click", openTour);
-  els.startTourHeroBtn.addEventListener("click", openTour);
   els.closeTourBtn.addEventListener("click", () => els.tourDialog.close());
   els.tourBrowseBtn.addEventListener("click", () => { els.tourDialog.close(); setView("home"); });
   els.tourUploadBtn.addEventListener("click", () => { els.tourDialog.close(); setView("author"); });
 
   els.searchInput.addEventListener("input", renderBooks);
-  els.categoryFilter.addEventListener("change", () => { renderBooks(); renderCategories(); });
+  els.searchScope?.addEventListener("change", renderBooks);
+  els.categoryFilter.addEventListener("change", () => { renderCategories(); renderBooks(); });
   els.sortFilter.addEventListener("change", renderBooks);
   els.clearFiltersBtn.addEventListener("click", () => {
     els.searchInput.value = "";
+    if (els.searchScope) els.searchScope.value = "all";
     els.categoryFilter.value = "all";
     els.sortFilter.value = "featured";
     renderCategories();
@@ -2386,23 +2914,54 @@ function bindEvents() {
     renderReaderSearch(state.books.find((item) => item.id === state.currentBookId));
   });
 
+  els.readerDrawerBtn?.addEventListener("click", () => {
+    els.readerDrawer?.classList.toggle("collapsed");
+  });
+
+  const setViewMode = (mode) => {
+    state.readerViewMode = mode;
+    localStorage.setItem("sansbook.readerViewMode", mode);
+    const book = state.books.find((item) => item.id === state.currentBookId);
+    if (book) renderReaderBook(book);
+    else updateBookReaderModeButtons();
+  };
+  els.mode1UpBtn?.addEventListener("click", () => setViewMode("1up"));
+  els.mode2UpBtn?.addEventListener("click", () => setViewMode("2up"));
+  els.modeThumbBtn?.addEventListener("click", () => setViewMode("thumb"));
+
+  els.pageScrubber?.addEventListener("input", (event) => {
+    const book = state.books.find((item) => item.id === state.currentBookId);
+    if (!book) return;
+    state.currentPage = Math.max(0, Number(event.target.value) - 1);
+    if (state.readerViewMode === "thumb") state.readerViewMode = "2up";
+    renderReaderBook(book);
+    saveProgress();
+  });
+
   const goPrev = () => {
     const book = state.books.find((item) => item.id === state.currentBookId);
     if (!book) return;
-    state.currentPage = Math.max(0, state.currentPage - 1);
+    const step = state.readerViewMode === "2up" && window.innerWidth > 960 ? 2 : 1;
+    const base = state.readerViewMode === "2up" && window.innerWidth > 960 ? Math.floor(state.currentPage / 2) * 2 : state.currentPage;
+    state.currentPage = Math.max(0, base - step);
     renderReaderBook(book);
     saveProgress();
   };
   const goNext = () => {
     const book = state.books.find((item) => item.id === state.currentBookId);
     if (!book) return;
-    state.currentPage = Math.min(normalizeChapters(book).length - 1, state.currentPage + 1);
+    const total = normalizeChapters(book).length;
+    const step = state.readerViewMode === "2up" && window.innerWidth > 960 ? 2 : 1;
+    const base = state.readerViewMode === "2up" && window.innerWidth > 960 ? Math.floor(state.currentPage / 2) * 2 : state.currentPage;
+    state.currentPage = Math.min(total - 1, base + step);
     renderReaderBook(book);
     saveProgress();
   };
 
   document.querySelector("#prevPageBtn").addEventListener("click", goPrev);
   document.querySelector("#nextPageBtn").addEventListener("click", goNext);
+  els.prevEdgeBtn?.addEventListener("click", goPrev);
+  els.nextEdgeBtn?.addEventListener("click", goNext);
   document.addEventListener("keydown", (event) => {
     if (!document.querySelector("#readerView").classList.contains("active")) return;
     if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
@@ -2420,6 +2979,45 @@ function bindEvents() {
     loadLocalData();
     renderAll();
     toast("Local demo reset");
+  });
+
+  els.homeAiBtn?.addEventListener("click", () => {
+    els.aiLibrarianDialog?.showModal();
+    els.aiLibrarianInput?.focus();
+  });
+  els.closeAiLibrarianBtn?.addEventListener("click", () => els.aiLibrarianDialog?.close());
+  els.openAiSetupFromLibBtn?.addEventListener("click", () => openAiConfigDialog());
+  els.aiLibrarianForm?.addEventListener("submit", handleAiLibrarianSubmit);
+
+  els.readerAiBtn?.addEventListener("click", () => {
+    if (!els.aiPanel) return;
+    const isCollapsed = els.aiPanel.classList.toggle("collapsed");
+    if (!isCollapsed && window.innerWidth < 1200) els.readerDrawer?.classList.add("collapsed");
+    updateAiProviderBadge();
+  });
+  els.closeAiPanelBtn?.addEventListener("click", () => els.aiPanel?.classList.add("collapsed"));
+  els.aiSettingsBtn?.addEventListener("click", openAiConfigDialog);
+  document.querySelectorAll("[data-ai-task]").forEach((btn) => {
+    btn.addEventListener("click", () => runReaderAiTask(btn.dataset.aiTask));
+  });
+  els.aiChatForm?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const q = els.aiPromptInput?.value.trim() || "";
+    if (!q) return;
+    els.aiPromptInput.value = "";
+    runReaderAiTask("qa", q);
+  });
+
+  els.aiAutoFillBtn?.addEventListener("click", handleAiAutoFill);
+
+  els.closeAiConfigBtn?.addEventListener("click", () => els.aiConfigDialog?.close());
+  els.aiProviderSelect?.addEventListener("change", syncAiConfigFieldVisibility);
+  els.aiConfigForm?.addEventListener("submit", handleAiConfigSubmit);
+  els.resetAiConfigBtn?.addEventListener("click", () => {
+    window.SansBookAI?.saveConfig({ provider: "auto", apiKey: "", model: "gemini-2.5-flash", endpoint: "https://api.openai.com/v1/chat/completions", ollamaUrl: "http://localhost:11434", ollamaModel: "llama3.2" });
+    updateAiProviderBadge();
+    openAiConfigDialog();
+    toast("AI settings reset to Auto");
   });
 
   window.addEventListener("hashchange", () => {
