@@ -1344,6 +1344,32 @@ function buildHighlightedHtml(rawText, pageHighlights) {
   return html;
 }
 
+function renderMarkdownHtml(rawText, pageHighlights) {
+  const lines = String(rawText || "").split(/\r?\n/);
+  const out = [];
+  let inList = false;
+  const formatInline = (line) =>
+    buildHighlightedHtml(line, pageHighlights)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+
+  lines.forEach((line) => {
+    if (/^\s*[-*]\s+/.test(line)) {
+      if (!inList) { out.push("<ul>"); inList = true; }
+      out.push(`<li>${formatInline(line.replace(/^\s*[-*]\s+/, ""))}</li>`);
+      return;
+    }
+    if (inList) { out.push("</ul>"); inList = false; }
+    if (/^###\s+/.test(line)) out.push(`<h3>${formatInline(line.replace(/^###\s+/, ""))}</h3>`);
+    else if (/^##\s+/.test(line)) out.push(`<h2>${formatInline(line.replace(/^##\s+/, ""))}</h2>`);
+    else if (/^#\s+/.test(line)) out.push(`<h1>${formatInline(line.replace(/^#\s+/, ""))}</h1>`);
+    else if (line.trim()) out.push(`<p>${formatInline(line)}</p>`);
+  });
+  if (inList) out.push("</ul>");
+  return out.join("");
+}
+
 function updateReaderHeaderButtons() {
   const book = state.books.find((item) => item.id === state.currentBookId);
   if (!book) return;
@@ -1411,7 +1437,9 @@ async function renderReaderBook(book) {
 
   const isPdf = book.doc_format === "pdf" || book.file_type === "application/pdf";
   if (isPdf) {
-    let pdfSrc = book.file_url || book.file_data || null;
+    const isLocalDiskUrl = typeof book.file_url === "string" && book.file_url.startsWith("/repository/");
+    const canUseDiskUrl = isLocalDiskUrl && ["127.0.0.1", "localhost"].includes(window.location.hostname);
+    let pdfSrc = (!isLocalDiskUrl || canUseDiskUrl) ? (book.file_url || book.file_data || null) : null;
     if (!pdfSrc) {
       const blobUrl = await window.SansBookStorage.getFileObjectUrl(book.id);
       if (blobUrl) {
@@ -1420,17 +1448,25 @@ async function renderReaderBook(book) {
       }
     }
     if (pdfSrc) {
+      const bar = document.createElement("div");
+      bar.className = "pdf-toolbar";
+      bar.innerHTML = `<span>PDF Preview (${escapeHtml(book.file_name || "document.pdf")})</span><a class="mini-btn secondary" href="${escapeHtml(pdfSrc)}" target="_blank" rel="noopener">Open Full PDF</a>`;
       const iframe = document.createElement("iframe");
       iframe.src = `${pdfSrc}#page=${state.currentPage + 1}`;
       iframe.title = book.title;
-      els.readerPane.append(iframe);
+      els.readerPane.append(bar, iframe);
     } else {
-      els.readerPane.innerHTML = '<div class="empty-state"><h3>PDF file unavailable</h3><p>Sign in or re-upload the PDF file to preview inline.</p></div>';
+      els.readerPane.innerHTML = '<div class="empty-state"><h3>PDF file unavailable</h3><p>Re-upload the PDF file to preview inline.</p></div>';
     }
   } else {
     const pageHighlights = state.highlights.filter((item) => item.book_id === book.id && Number(item.page || 0) === state.currentPage);
     if (chapter.slide) {
       els.readerPane.append(renderSlideCard(chapter, pageHighlights));
+    } else if (book.doc_format === "md") {
+      const article = document.createElement("article");
+      article.className = "book-text md-body";
+      article.innerHTML = renderMarkdownHtml(chapter.text || "", pageHighlights);
+      els.readerPane.append(article);
     } else {
       const article = document.createElement("article");
       article.className = "book-text";

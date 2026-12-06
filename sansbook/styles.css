@@ -1007,6 +1007,44 @@ textarea:focus {
   white-space: pre-line;
 }
 
+.md-body {
+  white-space: normal;
+}
+
+.md-body h1,
+.md-body h2,
+.md-body h3 {
+  margin: 0.9em 0 0.35em;
+  line-height: 1.25;
+}
+
+.md-body p {
+  margin: 0 0 0.8em;
+}
+
+.md-body code {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-size: 0.88em;
+}
+
+.pdf-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 0.84rem;
+}
+
+.pdf-toolbar a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 mark.inline-highlight {
   background: #ffe58f;
   color: #17201d;
