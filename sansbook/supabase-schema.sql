@@ -1,9 +1,34 @@
+create or replace function public.generate_sansbook_account_code()
+returns text language plpgsql set search_path = '' as $$
+begin
+  return 'SB-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 6));
+end;
+$$;
+
 create table if not exists profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null,
   role text not null default 'reader' check (role in ('reader', 'author', 'admin')),
+  account_code text unique default public.generate_sansbook_account_code(),
+  phone text unique,
+  email text,
+  has_password boolean not null default false,
+  preferred_channel text not null default 'email_otp',
   created_at timestamptz not null default now()
 );
+
+create table if not exists otp_challenges (
+  id uuid primary key default gen_random_uuid(),
+  identifier text not null,
+  channel text not null check (channel in ('email', 'whatsapp', 'sms')),
+  code_hash text not null,
+  attempts int not null default 0,
+  expires_at timestamptz not null,
+  consumed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists otp_challenges_lookup_idx on otp_challenges (identifier, channel, created_at desc);
+alter table otp_challenges enable row level security;
 
 create table if not exists books (
   id uuid primary key default gen_random_uuid(),

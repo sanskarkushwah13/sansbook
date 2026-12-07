@@ -298,12 +298,93 @@
     return null;
   }
 
-  async function runBookAction({ task, book, currentPage = 0, prompt = "", supabaseClient = null, isGuest = true }) {
+  const LANGUAGE_NAMES = {
+    hi: "Hindi",
+    en: "English",
+    es: "Spanish",
+    fr: "French",
+    de: "German",
+    sa: "Sanskrit",
+    ja: "Japanese",
+    ar: "Arabic"
+  };
+
+  function splitTextForTranslation(text, maxLen = 420) {
+    const clean = String(text || "").replace(/\s+/g, " ").trim();
+    if (!clean) return [];
+    const chunks = [];
+    let rest = clean.slice(0, 1800);
+    while (rest.length > 0) {
+      if (rest.length <= maxLen) {
+        chunks.push(rest);
+        break;
+      }
+      let cut = rest.lastIndexOf(". ", maxLen);
+      if (cut < 120) cut = rest.lastIndexOf(" ", maxLen);
+      if (cut < 80) cut = maxLen;
+      chunks.push(rest.slice(0, cut + 1).trim());
+      rest = rest.slice(cut + 1).trim();
+    }
+    return chunks;
+  }
+
+  async function translateWithMyMemory(text, targetLang) {
+    const hasDevanagari = /[\u0900-\u097F]/.test(text);
+    const sourceLang = hasDevanagari ? "hi" : "en";
+    if (sourceLang === targetLang) return text;
+    const chunks = splitTextForTranslation(text);
+    const out = [];
+    for (const chunk of chunks) {
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk)}&langpair=${encodeURIComponent(`${sourceLang}|${targetLang}`)}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Translation service returned ${res.status}`);
+      const data = await res.json();
+      const translated = data?.responseData?.translatedText;
+      if (!translated) throw new Error("Empty translation response");
+      out.push(translated);
+    }
+    return out.join(" ");
+  }
+
+  async function translateText({ text, targetLang = "hi", supabaseClient = null, isGuest = true }) {
+    const clean = String(text || "").trim();
+    if (!clean) return { provider: "Translation AI", reply: "No text available to translate." };
+    const langName = LANGUAGE_NAMES[targetLang] || targetLang;
     const cfg = getConfig();
+
+    if (cfg.provider !== "builtin") {
+      try {
+        const llm = await callLLM({
+          prompt: `Translate the following text accurately into natural ${langName}. Preserve meaning and bullet formatting. Return only the translated text.`,
+          systemPrompt: `You are an expert literary translator for SansBook Archive. Translate cleanly into ${langName}.`,
+          context: clean.slice(0, 6000),
+          supabaseClient,
+          isGuest
+        });
+        if (llm?.reply) {
+          return { provider: `${llm.provider} • ${langName}`, reply: llm.reply };
+        }
+      } catch {
+        // Fall through to Built-In Translation API when external LLM fails or is unconfigured
+      }
+    }
+
+    const translated = await translateWithMyMemory(clean, targetLang);
+    return { provider: `Translation AI (${langName})`, reply: translated };
+  }
+
+  async function runBookAction({ task, book, currentPage = 0, prompt = "", targetLang = "hi", supabaseClient = null, isGuest = true }) {
+    const cfg = getConfig();
+    if (task === "translate_section") {
+      const chapters = Array.isArray(book.chapters) ? book.chapters : [];
+      const currentCh = chapters[currentPage] || chapters[0] || { title: book.title, text: book.description || "" };
+      const sourceText = `${currentCh.title ? `${currentCh.title}\n\n` : ""}${currentCh.text || book.description || ""}`;
+      return translateText({ text: sourceText, targetLang, supabaseClient, isGuest });
+    }
     if (cfg.provider !== "builtin") {
       const taskPrompts = {
         summarize_section: `Summarize Section ${currentPage + 1} concisely in 4 bullet points and list key themes.`,
-        summarize_book: "Provide a clear overview summary of this entire book based on its sections.",
+        summarize_book: "Provide a clear executive overview summary + 4 key takeaways of this entire book based on its sections.",
         takeaways: "List the 5 most important takeaways and lessons from this book.",
         quiz: "Create 3 short reading-comprehension questions with brief answers based only on this book.",
         explain: `Explain Section ${currentPage + 1} in simple, easy-to-understand language.`,
@@ -373,9 +454,11 @@
   }
 
   global.SansBookAI = {
+    LANGUAGE_NAMES,
     getConfig,
     saveConfig,
     runBookAction,
+    translateText,
     askLibrarian,
     autoFillMetadata,
     localBookTask

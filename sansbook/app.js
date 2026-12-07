@@ -213,6 +213,7 @@ const supabaseClient = hasSupabaseConfig && window.supabase
 
 const state = {
   books: [],
+  catalogBooks: [],
   library: [],
   shelves: {},
   reports: [],
@@ -234,8 +235,10 @@ const state = {
   user: null,
   profile: null,
   remoteUsers: [],
+  showPrivatePhone: false,
   speaking: false,
-  authTab: "login",
+  authTab: "email_otp",
+  pendingOtp: null,
   pendingUploadAnalysis: null,
   pendingUploadFile: null,
   activeBlobUrl: null,
@@ -257,17 +260,41 @@ const els = {
   tourUploadBtn: document.querySelector("#tourUploadBtn"),
   openAuthBtn: document.querySelector("#openAuthBtn"),
   logoutBtn: document.querySelector("#logoutBtn"),
+  authCardHeading: document.querySelector("#authCardHeading"),
+  authModeBadge: document.querySelector("#authModeBadge"),
+  accountProfileCard: document.querySelector("#accountProfileCard"),
+  profileAccountCode: document.querySelector("#profileAccountCode"),
+  copyAccountIdBtn: document.querySelector("#copyAccountIdBtn"),
+  profileSummaryName: document.querySelector("#profileSummaryName"),
+  profileSummaryContact: document.querySelector("#profileSummaryContact"),
+  profilePasswordStatus: document.querySelector("#profilePasswordStatus"),
+  setPasswordForm: document.querySelector("#setPasswordForm"),
+  newAccountPassword: document.querySelector("#newAccountPassword"),
+  savePasswordBtn: document.querySelector("#savePasswordBtn"),
+  accountSignOutBtn: document.querySelector("#accountSignOutBtn"),
+  authGuestContainer: document.querySelector("#authGuestContainer"),
+  tabEmailOtpBtn: document.querySelector("#tabEmailOtpBtn"),
+  tabPhoneOtpBtn: document.querySelector("#tabPhoneOtpBtn"),
+  tabPasswordBtn: document.querySelector("#tabPasswordBtn"),
+  otpAuthForm: document.querySelector("#otpAuthForm"),
+  otpEmailWrap: document.querySelector("#otpEmailWrap"),
+  otpEmailInput: document.querySelector("#otpEmailInput"),
+  otpPhoneWrap: document.querySelector("#otpPhoneWrap"),
+  otpPhoneInput: document.querySelector("#otpPhoneInput"),
+  otpChannelWrap: document.querySelector("#otpChannelWrap"),
+  otpChannelSelect: document.querySelector("#otpChannelSelect"),
+  otpNameInput: document.querySelector("#otpNameInput"),
+  otpRoleSelect: document.querySelector("#otpRoleSelect"),
+  sendOtpBtn: document.querySelector("#sendOtpBtn"),
+  otpVerifyBox: document.querySelector("#otpVerifyBox"),
+  otpStatusNote: document.querySelector("#otpStatusNote"),
+  otpCodeInput: document.querySelector("#otpCodeInput"),
+  verifyOtpBtn: document.querySelector("#verifyOtpBtn"),
+  resendOtpBtn: document.querySelector("#resendOtpBtn"),
   authForm: document.querySelector("#authForm"),
-  tabLoginBtn: document.querySelector("#tabLoginBtn"),
-  tabSignupBtn: document.querySelector("#tabSignupBtn"),
-  authNameWrap: document.querySelector("#authNameWrap"),
-  authRoleWrap: document.querySelector("#authRoleWrap"),
-  authName: document.querySelector("#authName"),
   authEmail: document.querySelector("#authEmail"),
   authPassword: document.querySelector("#authPassword"),
-  authRole: document.querySelector("#authRole"),
   loginSubmitBtn: document.querySelector("#loginSubmitBtn"),
-  signupSubmitBtn: document.querySelector("#signupSubmitBtn"),
   localDemoBox: document.querySelector("#localDemoBox"),
   continueReadingBar: document.querySelector("#continueReadingBar"),
   continueTitle: document.querySelector("#continueTitle"),
@@ -363,6 +390,16 @@ const els = {
   authorRepoTree: document.querySelector("#authorRepoTree"),
   adminGate: document.querySelector("#adminGate"),
   adminContent: document.querySelector("#adminContent"),
+  adminWelcomeHeading: document.querySelector("#adminWelcomeHeading"),
+  adminIdentityMeta: document.querySelector("#adminIdentityMeta"),
+  toggleAdminPhoneBtn: document.querySelector("#toggleAdminPhoneBtn"),
+  adminAddUserForm: document.querySelector("#adminAddUserForm"),
+  adminAddName: document.querySelector("#adminAddName"),
+  adminAddRole: document.querySelector("#adminAddRole"),
+  adminAddEmail: document.querySelector("#adminAddEmail"),
+  adminAddPhone: document.querySelector("#adminAddPhone"),
+  adminAddPass: document.querySelector("#adminAddPass"),
+  adminAddUserBtn: document.querySelector("#adminAddUserBtn"),
   diskSyncStatus: document.querySelector("#diskSyncStatus"),
   pendingBooks: document.querySelector("#pendingBooks"),
   pendingCount: document.querySelector("#pendingCount"),
@@ -431,7 +468,14 @@ const els = {
   aiModelInput: document.querySelector("#aiModelInput"),
   aiEndpointWrap: document.querySelector("#aiEndpointWrap"),
   aiEndpointInput: document.querySelector("#aiEndpointInput"),
-  resetAiConfigBtn: document.querySelector("#resetAiConfigBtn")
+  resetAiConfigBtn: document.querySelector("#resetAiConfigBtn"),
+  aiTranslateLang: document.querySelector("#aiTranslateLang"),
+  aiTranslateBtn: document.querySelector("#aiTranslateBtn"),
+  detailAiSummaryBtn: document.querySelector("#detailAiSummaryBtn"),
+  detailTranslateLang: document.querySelector("#detailTranslateLang"),
+  detailAiTranslateBtn: document.querySelector("#detailAiTranslateBtn"),
+  detailAiProviderBadge: document.querySelector("#detailAiProviderBadge"),
+  detailAiText: document.querySelector("#detailAiText")
 };
 
 const currentUserId = () => state.user?.id || "guest";
@@ -541,19 +585,33 @@ function loadLocalUser() {
   }
 }
 
+async function loadExternalCatalog() {
+  try {
+    const res = await fetch("./books-catalog.json?v=16", { cache: "no-store" });
+    if (!res.ok) return;
+    const list = await res.json();
+    if (Array.isArray(list)) {
+      state.catalogBooks = list.map(normalizeBook);
+    }
+  } catch {
+    state.catalogBooks = [];
+  }
+}
+
 function loadLocalData() {
   const storedBooks = parseLocalJson("sansbook.books", null);
   const seedVersion = Number(localStorage.getItem("sansbook.seedVersion") || 0);
-  let books = storedBooks?.length ? storedBooks : [...seedBooks];
-  if (storedBooks?.length && seedVersion < 3) {
+  const baseSeed = [...seedBooks, ...state.catalogBooks];
+  let books = storedBooks?.length ? storedBooks : [...baseSeed];
+  if (storedBooks?.length && seedVersion < 4) {
     const existingIds = new Set(books.map((b) => b.id));
-    seedBooks.forEach((sb) => {
+    baseSeed.forEach((sb) => {
       if (!existingIds.has(sb.id)) books.push(sb);
     });
     localStorage.setItem("sansbook.books", JSON.stringify(books));
-    localStorage.setItem("sansbook.seedVersion", "3");
+    localStorage.setItem("sansbook.seedVersion", "4");
   } else if (!storedBooks?.length) {
-    localStorage.setItem("sansbook.seedVersion", "3");
+    localStorage.setItem("sansbook.seedVersion", "4");
   }
 
   state.books = books.map(normalizeBook);
@@ -585,6 +643,11 @@ function saveLocalData() {
   if (state.currentBookId) localStorage.setItem(storageKey("currentBookId"), state.currentBookId);
 }
 
+function makeAccountCode(seed = "") {
+  const clean = String(seed || crypto.randomUUID()).replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  return `SB-${(clean.slice(0, 6) || "MEMBER").padEnd(6, "0")}`;
+}
+
 async function loadProfile() {
   if (!supabaseClient || !state.user || state.user.id === "guest") return;
   const { data } = await supabaseClient
@@ -593,8 +656,20 @@ async function loadProfile() {
     .eq("id", state.user.id)
     .maybeSingle();
 
+  const authEmail = state.user.email && !state.user.email.endsWith("@phone.sansbook.local") ? state.user.email : null;
+  const authPhone = state.user.phone || null;
+
   if (data) {
-    state.profile = data;
+    const patch = {};
+    if (!data.account_code) patch.account_code = makeAccountCode(state.user.id);
+    if (!data.email && authEmail) patch.email = authEmail;
+    if (!data.phone && authPhone) patch.phone = authPhone;
+    if (Object.keys(patch).length) {
+      const { data: updated } = await supabaseClient.from("profiles").update(patch).eq("id", state.user.id).select("*").single();
+      state.profile = updated || { ...data, ...patch };
+    } else {
+      state.profile = data;
+    }
     return;
   }
 
@@ -602,11 +677,16 @@ async function loadProfile() {
   const requestedRole = meta.requested_role === "author" ? "author" : "reader";
   const newProfile = {
     id: state.user.id,
-    display_name: meta.display_name || state.user.email?.split("@")[0] || "Reader",
-    role: requestedRole
+    display_name: meta.display_name || authEmail?.split("@")[0] || (authPhone ? `Member ${authPhone.slice(-4)}` : "Reader"),
+    role: requestedRole,
+    account_code: makeAccountCode(state.user.id),
+    email: authEmail,
+    phone: authPhone,
+    has_password: false,
+    preferred_channel: authPhone ? "whatsapp_otp" : "email_otp"
   };
-  await supabaseClient.from("profiles").upsert(newProfile);
-  state.profile = newProfile;
+  const { data: savedProfile } = await supabaseClient.from("profiles").upsert(newProfile).select("*").single();
+  state.profile = savedProfile || newProfile;
 }
 
 async function loadRemoteData() {
@@ -624,11 +704,13 @@ async function loadRemoteData() {
 
   const remoteList = (books?.length ? books : seedBooks).map(normalizeBook);
   const remoteIds = new Set(remoteList.map((b) => b.id));
+  const extraCatalog = state.catalogBooks.filter((b) => !remoteIds.has(b.id));
+  extraCatalog.forEach((b) => remoteIds.add(b.id));
   const guestUploads = parseLocalJson("sansbook.guestUploads", [])
     .filter((b) => !remoteIds.has(b.id))
     .map(normalizeBook);
 
-  state.books = [...guestUploads, ...remoteList];
+  state.books = [...guestUploads, ...remoteList, ...extraCatalog];
   if (isAuthed) {
     state.library = (library || []).map((item) => item.book_id);
     state.shelves = Object.fromEntries((library || []).map((item) => [item.book_id, item.shelf || "want"]));
@@ -650,7 +732,11 @@ async function loadRemoteData() {
   state.readingGoal = Number(localStorage.getItem(storageKey("readingGoal")) || 5);
 
   if (isAdmin()) {
-    const { data: usersList } = await supabaseClient.rpc("admin_list_profiles");
+    let { data: usersList, error: listErr } = await supabaseClient.rpc("admin_list_members");
+    if (listErr) {
+      const fallback = await supabaseClient.rpc("admin_list_profiles");
+      usersList = fallback.data;
+    }
     state.remoteUsers = Array.isArray(usersList) ? usersList : [];
   } else {
     state.remoteUsers = [];
@@ -713,8 +799,11 @@ function applyReaderAppearance() {
 
 function updateAccount() {
   const role = currentRole();
-  const name = state.profile?.display_name || state.user?.email || "Guest";
-  els.accountLabel.textContent = isGuest() ? "Guest" : `${name} (${role})`;
+  const name = state.profile?.display_name || state.profile?.phone || state.user?.email || "Guest";
+  const accountCode = state.profile?.account_code || (isGuest() ? "SB-GUEST" : makeAccountCode(state.user?.id));
+  const authed = !isGuest();
+
+  els.accountLabel.textContent = isGuest() ? "Guest" : `${name} (${accountCode})`;
   els.openAuthBtn.textContent = isGuest() ? "Sign In" : "Account";
   els.logoutBtn.classList.toggle("hidden", isGuest());
   els.adminNavBtn.classList.toggle("hidden", !isAdmin());
@@ -723,12 +812,31 @@ function updateAccount() {
     els.railUserName.textContent = isGuest() ? "Guest Visitor" : name;
     els.railUserRole.textContent = isGuest()
       ? "Role: Guest (Read & Upload Open)"
-      : `Role: ${role.toUpperCase()}${isAdmin() ? " • Admin Unlocked" : ""}`;
-    els.railAuthBtn.textContent = isGuest() ? "Sign In / Join" : (isAdmin() ? "Admin Panel" : "Switch Account");
+      : `ID: ${accountCode} • Role: ${role.toUpperCase()}${isAdmin() ? " • Admin Unlocked" : ""}`;
+    els.railAuthBtn.textContent = isGuest() ? "Sign In (OTP)" : (isAdmin() ? "Admin Panel" : "My Account ID");
   }
 
   if (els.uploadRoleHint) {
     els.uploadRoleHint.textContent = isAdmin() ? "Instant Publish (Admin)" : "Open Upload";
+  }
+
+  els.accountProfileCard?.classList.toggle("hidden", !authed);
+  els.authGuestContainer?.classList.toggle("hidden", authed);
+  if (els.authCardHeading) els.authCardHeading.textContent = authed ? "Your Account & Particular ID" : "OTP Sign In";
+  if (els.authModeBadge) els.authModeBadge.textContent = authed ? role.toUpperCase() : "Passwordless OTP";
+
+  if (authed) {
+    const contact = [state.profile?.email || (!String(state.user?.email || "").endsWith("@phone.sansbook.local") ? state.user?.email : ""), state.profile?.phone || state.user?.phone]
+      .filter(Boolean)
+      .join(" • ") || "Verified OTP Session";
+    if (els.profileAccountCode) els.profileAccountCode.textContent = accountCode;
+    if (els.profileSummaryName) els.profileSummaryName.textContent = `${name} (${role.toUpperCase()})`;
+    if (els.profileSummaryContact) els.profileSummaryContact.textContent = contact;
+    if (els.profilePasswordStatus) {
+      els.profilePasswordStatus.textContent = state.profile?.has_password
+        ? "Password Active — sign in with Particular ID / Email / Mobile + Password, or via OTP."
+        : "No password set yet — you are using direct passwordless OTP login (create one below only if you want).";
+    }
   }
 }
 
@@ -809,6 +917,11 @@ function getProgressPct(book) {
 }
 
 const SECTION_ICONS = {
+  Python: "🐍",
+  "Machine Learning": "🤖",
+  "Deep Learning & AI": "🧠",
+  "Quantum Computing": "⚛️",
+  "Novels & Classics": "📚",
   Poetry: "📜",
   Mystery: "🔍",
   "Science Fiction": "🚀",
@@ -983,6 +1096,7 @@ function makeBookCard(book, index, mode = "browse") {
 
   const addBtn = node.querySelector(".add-btn");
   const readBtn = node.querySelector(".read-btn");
+  const summaryBtn = node.querySelector(".summary-btn");
   const detailsBtn = node.querySelector(".details-btn");
 
   if (mode === "library") {
@@ -996,6 +1110,7 @@ function makeBookCard(book, index, mode = "browse") {
   }
 
   readBtn.addEventListener("click", () => openReader(book.id));
+  summaryBtn?.addEventListener("click", () => openBookDetails(book.id, index, { autoSummary: true }));
   detailsBtn.addEventListener("click", () => openBookDetails(book.id, index));
   cover.addEventListener("click", () => openBookDetails(book.id, index));
   cover.addEventListener("keydown", (event) => {
@@ -1209,11 +1324,32 @@ function renderAuthor() {
   buildRepositoryTree(els.authorRepoTree, els.authorFolderCount, mine, true);
 }
 
+function maskPhone(phone) {
+  const clean = String(phone || "").trim();
+  if (!clean) return "";
+  if (state.showPrivatePhone) return clean;
+  if (clean.length <= 4) return "••••";
+  return `${clean.slice(0, 3)}${"•".repeat(Math.max(4, clean.length - 7))}${clean.slice(-4)}`;
+}
+
 function renderAdmin() {
   const admin = isAdmin();
   els.adminGate.classList.toggle("hidden", admin);
   els.adminContent.classList.toggle("hidden", !admin);
   if (!admin) return;
+
+  const adminName = state.profile?.display_name || "Admin";
+  const adminCode = state.profile?.account_code || makeAccountCode(state.user?.id);
+  const adminPhone = maskPhone(state.profile?.phone || state.user?.phone || "");
+  if (els.adminWelcomeHeading) els.adminWelcomeHeading.textContent = `Admin Control Center — ${adminName}`;
+  if (els.adminIdentityMeta) {
+    els.adminIdentityMeta.textContent = [`ID: ${adminCode}`, adminPhone ? `Private Mobile: ${adminPhone}` : "", "Full Add/Remove Control"]
+      .filter(Boolean)
+      .join(" • ");
+  }
+  if (els.toggleAdminPhoneBtn) {
+    els.toggleAdminPhoneBtn.textContent = state.showPrivatePhone ? "Hide Private Contact" : "Show Private Contact";
+  }
 
   const pending = state.books.filter((book) => book.status === "pending");
   els.pendingBooks.innerHTML = "";
@@ -1272,14 +1408,24 @@ function renderAdmin() {
     state.remoteUsers.forEach((profile) => {
       const row = document.createElement("div");
       row.className = "list-item";
+      const contactParts = [
+        profile.account_code ? `ID: ${escapeHtml(profile.account_code)}` : "",
+        profile.email && !String(profile.email).endsWith("@phone.sansbook.local") ? escapeHtml(profile.email) : "",
+        profile.phone ? `Mob: ${escapeHtml(maskPhone(profile.phone))}` : "",
+        `Role: <b>${escapeHtml(profile.role)}</b>`
+      ].filter(Boolean);
+      const isSelf = currentUserId() === profile.id;
       row.innerHTML = `
-        <strong>${escapeHtml(profile.display_name || profile.email)}</strong>
-        <span>${escapeHtml(profile.email || profile.id)} • Role: <b>${escapeHtml(profile.role)}</b></span>
-        <select aria-label="Change role">
-          <option value="reader" ${profile.role === "reader" ? "selected" : ""}>reader (Level 1)</option>
-          <option value="author" ${profile.role === "author" ? "selected" : ""}>author (Level 2)</option>
-          <option value="admin" ${profile.role === "admin" ? "selected" : ""}>admin (Level 3)</option>
-        </select>
+        <strong>${escapeHtml(profile.display_name || profile.email || profile.phone)}</strong>
+        <span>${contactParts.join(" • ")}</span>
+        <div class="button-row">
+          <select aria-label="Change role">
+            <option value="reader" ${profile.role === "reader" ? "selected" : ""}>reader (Level 1)</option>
+            <option value="author" ${profile.role === "author" ? "selected" : ""}>author (Level 2)</option>
+            <option value="admin" ${profile.role === "admin" ? "selected" : ""}>admin (Level 3)</option>
+          </select>
+          ${!isSelf ? '<button class="mini-btn danger" type="button" data-action="remove-user">Remove</button>' : '<span class="badge badge-approved">You</span>'}
+        </div>
       `;
       row.querySelector("select").addEventListener("change", async (event) => {
         const nextRole = event.target.value;
@@ -1293,6 +1439,7 @@ function renderAdmin() {
         renderAll();
         toast(`Updated ${profile.display_name} to ${nextRole}`);
       });
+      row.querySelector('[data-action="remove-user"]')?.addEventListener("click", () => handleAdminDeleteMember(profile));
       els.adminUserList.append(row);
     });
   } else {
@@ -1689,7 +1836,13 @@ async function renderReaderBook(book) {
     els.chapterList.append(button);
   });
 
-  const isPdf = book.doc_format === "pdf" || book.file_type === "application/pdf";
+  const isPdf = book.doc_format === "pdf";
+  if (!isPdf && book.file_url) {
+    const extBar = document.createElement("div");
+    extBar.className = "pdf-toolbar";
+    extBar.innerHTML = `<span>Official Edition (${escapeHtml(book.license || "Open Access")})</span><a class="mini-btn secondary" href="${escapeHtml(book.file_url)}" target="_blank" rel="noopener">Open Full PDF / Source ↗</a>`;
+    els.readerPane.append(extBar);
+  }
   if (isPdf) {
     if (els.brPageIndicator) els.brPageIndicator.textContent = `PDF Page ${state.currentPage + 1}`;
     const isLocalDiskUrl = typeof book.file_url === "string" && book.file_url.startsWith("/repository/");
@@ -2029,10 +2182,11 @@ async function downloadBook(bookId) {
   toast("Download started");
 }
 
-function openBookDetails(bookId, colorIndex = 0) {
+function openBookDetails(bookId, colorIndex = 0, options = {}) {
   const book = state.books.find((item) => item.id === bookId);
   if (!book) return;
   state.detailBookId = bookId;
+  state.detailLastSummary = "";
   const pair = coverPairs[colorIndex % coverPairs.length];
   els.detailCover.style.setProperty("--cover-a", pair[0]);
   els.detailCover.style.setProperty("--cover-b", pair[1]);
@@ -2056,8 +2210,12 @@ function openBookDetails(bookId, colorIndex = 0) {
   els.detailFolderPath.textContent = `${book.folder_path || "repository"}/${book.file_name || ""}`;
   els.detailShelfSelect.value = getShelf(book.id);
 
+  if (els.detailAiProviderBadge) els.detailAiProviderBadge.textContent = "Instant book overview or multi-language translation";
+  if (els.detailAiText) els.detailAiText.textContent = 'Click "AI Summary" to summarize this entire book, or click "Translate" to translate it.';
+
   renderBookReviews(bookId);
   if (!els.bookDetailDialog.open) els.bookDetailDialog.showModal();
+  if (options.autoSummary) runDetailBookSummary();
 }
 
 function renderBookReviews(bookId) {
@@ -2446,85 +2604,306 @@ async function submitReport(event) {
   toast("Report submitted");
 }
 
-function setAuthTab(tab) {
+function setAuthTab(tab = "email_otp") {
   state.authTab = tab;
-  const isSignup = tab === "signup";
-  els.tabLoginBtn.classList.toggle("active", !isSignup);
-  els.tabSignupBtn.classList.toggle("active", isSignup);
-  els.authNameWrap.classList.toggle("hidden", !isSignup);
-  els.authRoleWrap.classList.toggle("hidden", !isSignup);
-  els.loginSubmitBtn.classList.toggle("hidden", isSignup);
-  els.signupSubmitBtn.classList.toggle("hidden", !isSignup);
+  const isEmailOtp = tab === "email_otp";
+  const isPhoneOtp = tab === "phone_otp";
+  const isPassword = tab === "password";
+
+  els.tabEmailOtpBtn?.classList.toggle("active", isEmailOtp);
+  els.tabPhoneOtpBtn?.classList.toggle("active", isPhoneOtp);
+  els.tabPasswordBtn?.classList.toggle("active", isPassword);
+
+  els.otpAuthForm?.classList.toggle("hidden", isPassword);
+  els.authForm?.classList.toggle("hidden", !isPassword);
+
+  els.otpEmailWrap?.classList.toggle("hidden", !isEmailOtp);
+  els.otpPhoneWrap?.classList.toggle("hidden", !isPhoneOtp);
+  els.otpChannelWrap?.classList.toggle("hidden", !isPhoneOtp);
+  if (els.otpEmailInput) els.otpEmailInput.required = isEmailOtp;
+  if (els.otpPhoneInput) els.otpPhoneInput.required = isPhoneOtp;
+
+  const hasMatchingPending =
+    (isEmailOtp && state.pendingOtp?.channel === "email") ||
+    (isPhoneOtp && state.pendingOtp && state.pendingOtp.channel !== "email");
+  els.otpVerifyBox?.classList.toggle("hidden", !hasMatchingPending);
 }
 
-async function signup() {
-  if (!els.authForm.reportValidity()) return;
-  const email = els.authEmail.value.trim();
-  const password = els.authPassword.value;
-  const role = els.authRole.value;
-  const displayName = els.authName.value.trim() || email.split("@")[0];
+function normalizePhoneInput(raw) {
+  const digits = String(raw || "").trim().replace(/[^\d+]/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("+")) return digits;
+  if (digits.length === 10) return `+91${digits}`;
+  return `+${digits}`;
+}
 
-  if (supabaseClient) {
-    const { data, error } = await supabaseClient.auth.signUp({
-      email,
-      password,
-      options: { data: { display_name: displayName, requested_role: role } }
-    });
-    if (error) return toast(error.message);
-    if (!data?.user) return toast("Check your email to confirm signup.");
-    if (!data?.session) {
-      setAuthTab("login");
-      return toast("Account created! Confirm your email, then Sign In.");
+async function readEdgeInvokeError(error, data) {
+  if (data?.error) return data.error;
+  try {
+    if (error?.context && typeof error.context.json === "function") {
+      const payload = await error.context.json();
+      if (payload?.error) return payload.error;
     }
-    state.user = data.user;
-    const profile = { id: data.user.id, display_name: displayName, role };
-    await supabaseClient.from("profiles").upsert(profile);
-    state.profile = profile;
-    await loadRemoteData();
-  } else {
-    const id = email.toLowerCase();
-    state.user = { id, email };
-    state.profile = { id, display_name: displayName, role };
-    saveLocalUserProfile(state.user, state.profile);
-    loadLocalData();
+  } catch {
+    // Ignore parse error
+  }
+  return error?.message || "Authentication error";
+}
+
+function finishSignedInFlow(viaOtp = false) {
+  renderAll();
+  const code = state.profile?.account_code || makeAccountCode(state.user?.id);
+  if (isAdmin()) {
+    setView("admin");
+    toast(`Welcome Admin (${state.profile.display_name}) — Admin Panel unlocked`);
+    return;
+  }
+  if (viaOtp && !state.profile?.has_password) {
+    setView("login");
+    toast(`Verified! Your Particular ID is ${code}. You can optionally set a password now.`);
+    return;
+  }
+  setView("home");
+  toast(`Signed in as ${state.profile.display_name} (${code})`);
+}
+
+async function sendOtp(event) {
+  if (event) event.preventDefault();
+  const isEmail = state.authTab === "email_otp";
+  const channel = isEmail ? "email" : (els.otpChannelSelect?.value || "whatsapp");
+  const identifier = isEmail
+    ? (els.otpEmailInput?.value.trim().toLowerCase() || "")
+    : normalizePhoneInput(els.otpPhoneInput?.value || "");
+
+  if (isEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) {
+    return toast("Enter a valid email address");
+  }
+  if (!isEmail && !/^\+\d{8,15}$/.test(identifier)) {
+    return toast("Enter a valid 10-digit or +country-code mobile number");
   }
 
-  renderAll();
-  setView("home");
-  toast(`Welcome, ${displayName}!`);
+  const displayName = els.otpNameInput?.value.trim() || "";
+  const role = els.otpRoleSelect?.value === "author" ? "author" : "reader";
+
+  if (els.sendOtpBtn) {
+    els.sendOtpBtn.disabled = true;
+    els.sendOtpBtn.textContent = "Sending...";
+  }
+
+  try {
+    if (supabaseClient) {
+      const { data, error } = await supabaseClient.functions.invoke("otp-auth", {
+        body: { action: "send_otp", channel, identifier }
+      });
+      if (error && !data) {
+        const msg = await readEdgeInvokeError(error, data);
+        return toast(msg);
+      }
+
+      if (data?.delivered) {
+        state.pendingOtp = { channel, identifier, displayName, role, mode: "edge" };
+        els.otpVerifyBox?.classList.remove("hidden");
+        if (els.otpStatusNote) {
+          els.otpStatusNote.textContent = `OTP sent via ${data.provider} to ${identifier}. Enter the 6-digit code within 5 minutes.`;
+        }
+        els.otpCodeInput?.focus();
+        return toast(`OTP sent to ${identifier}`);
+      }
+
+      if (data?.useSupabaseNativeEmail) {
+        const { error: otpErr } = await supabaseClient.auth.signInWithOtp({
+          email: identifier,
+          options: {
+            shouldCreateUser: true,
+            emailRedirectTo: window.location.origin,
+            data: { display_name: displayName || identifier.split("@")[0], requested_role: role }
+          }
+        });
+        if (otpErr) return toast(otpErr.message);
+        state.pendingOtp = { channel: "email", identifier, displayName, role, mode: "supabase_email" };
+        els.otpVerifyBox?.classList.remove("hidden");
+        if (els.otpStatusNote) {
+          els.otpStatusNote.textContent = `Verification email sent to ${identifier}. Enter the 6-digit OTP code from the email (or click the login link inside it).`;
+        }
+        els.otpCodeInput?.focus();
+        return toast(`Email OTP sent to ${identifier}`);
+      }
+
+      if (data?.needsProviderSetup) {
+        els.otpVerifyBox?.classList.remove("hidden");
+        if (els.otpStatusNote) {
+          els.otpStatusNote.textContent = `Live ${channel.toUpperCase()} OTP delivery is ready as soon as you add Meta WhatsApp (WHATSAPP_ACCESS_TOKEN + WHATSAPP_PHONE_NUMBER_ID) or Twilio secrets in Supabase Edge Function Secrets. Use Email OTP right now to sign in immediately.`;
+        }
+        return toast(`Add WhatsApp/Twilio secrets on Supabase for live ${channel.toUpperCase()} OTP.`);
+      }
+
+      return toast(data?.error || "Could not send OTP");
+    }
+
+    // Pure Local Offline Mode fallback
+    const demoCode = String(Math.floor(100000 + Math.random() * 900000));
+    state.pendingOtp = { channel, identifier, displayName, role, mode: "local", demoCode };
+    els.otpVerifyBox?.classList.remove("hidden");
+    if (els.otpStatusNote) {
+      els.otpStatusNote.textContent = `Local Preview OTP for ${identifier} (${channel.toUpperCase()}): ${demoCode}`;
+    }
+    els.otpCodeInput?.focus();
+    toast(`Local OTP generated: ${demoCode}`);
+  } finally {
+    if (els.sendOtpBtn) {
+      els.sendOtpBtn.disabled = false;
+      els.sendOtpBtn.textContent = "Send OTP";
+    }
+  }
+}
+
+async function verifyOtp() {
+  const pending = state.pendingOtp;
+  if (!pending) return toast("Request an OTP first");
+  const token = (els.otpCodeInput?.value || "").trim();
+  if (!/^\d{6}$/.test(token)) return toast("Enter the 6-digit OTP code");
+
+  if (els.verifyOtpBtn) {
+    els.verifyOtpBtn.disabled = true;
+    els.verifyOtpBtn.textContent = "Verifying...";
+  }
+
+  try {
+    if (pending.mode === "local" || !supabaseClient) {
+      if (token !== pending.demoCode) return toast("Incorrect local OTP code");
+      const id = pending.identifier.toLowerCase();
+      const existing = getLocalUsersMap()[id];
+      const code = existing?.profile?.account_code || makeAccountCode(id);
+      state.user = existing?.user || { id, email: pending.channel === "email" ? id : "", phone: pending.channel === "email" ? "" : id };
+      state.profile = existing?.profile || {
+        id,
+        display_name: pending.displayName || (pending.channel === "email" ? id.split("@")[0] : `Member ${id.slice(-4)}`),
+        role: pending.role,
+        account_code: code,
+        email: pending.channel === "email" ? id : null,
+        phone: pending.channel === "email" ? null : id,
+        has_password: false
+      };
+      saveLocalUserProfile(state.user, state.profile);
+      loadLocalData();
+    } else if (pending.mode === "edge") {
+      const { data, error } = await supabaseClient.functions.invoke("otp-auth", {
+        body: {
+          action: "verify_otp",
+          channel: pending.channel,
+          identifier: pending.identifier,
+          token,
+          displayName: pending.displayName,
+          role: pending.role
+        }
+      });
+      if (error || !data?.verified) {
+        return toast(await readEdgeInvokeError(error, data));
+      }
+      const { data: authData, error: verifyErr } = await supabaseClient.auth.verifyOtp({
+        token_hash: data.token_hash,
+        type: "email"
+      });
+      if (verifyErr || !authData?.user) return toast(verifyErr?.message || "Session verification failed");
+      state.user = authData.user;
+      await loadProfile();
+      await loadRemoteData();
+    } else if (pending.mode === "supabase_email") {
+      let res = await supabaseClient.auth.verifyOtp({ email: pending.identifier, token, type: "email" });
+      if (res.error) res = await supabaseClient.auth.verifyOtp({ email: pending.identifier, token, type: "signup" });
+      if (res.error || !res.data?.user) return toast(res.error?.message || "Invalid or expired OTP");
+      state.user = res.data.user;
+      await loadProfile();
+      await loadRemoteData();
+    } else if (pending.mode === "supabase_phone") {
+      const { data, error } = await supabaseClient.auth.verifyOtp({ phone: pending.identifier, token, type: "sms" });
+      if (error || !data?.user) return toast(error?.message || "Invalid or expired phone OTP");
+      state.user = data.user;
+      await loadProfile();
+      await loadRemoteData();
+    }
+
+    state.pendingOtp = null;
+    if (els.otpCodeInput) els.otpCodeInput.value = "";
+    els.otpVerifyBox?.classList.add("hidden");
+    finishSignedInFlow(true);
+  } finally {
+    if (els.verifyOtpBtn) {
+      els.verifyOtpBtn.disabled = false;
+      els.verifyOtpBtn.textContent = "Verify & Sign In";
+    }
+  }
+}
+
+async function saveOptionalPassword(event) {
+  event.preventDefault();
+  if (isGuest()) return toast("Sign in with OTP first");
+  const password = els.newAccountPassword?.value || "";
+  if (password.length < 6) return toast("Password must be at least 6 characters");
+
+  if (els.savePasswordBtn) {
+    els.savePasswordBtn.disabled = true;
+    els.savePasswordBtn.textContent = "Saving...";
+  }
+  try {
+    if (supabaseClient) {
+      const { error } = await supabaseClient.auth.updateUser({ password });
+      if (error) return toast(error.message);
+      await supabaseClient.from("profiles").update({ has_password: true }).eq("id", state.user.id);
+      if (state.profile) state.profile.has_password = true;
+    } else if (state.profile) {
+      state.profile.has_password = true;
+      saveLocalUserProfile(state.user, state.profile);
+    }
+    if (els.newAccountPassword) els.newAccountPassword.value = "";
+    updateAccount();
+    toast(`Password saved! Sign in anytime with ID ${state.profile?.account_code || ""}, email/mobile + password, or OTP.`);
+  } finally {
+    if (els.savePasswordBtn) {
+      els.savePasswordBtn.disabled = false;
+      els.savePasswordBtn.textContent = "Save Password";
+    }
+  }
 }
 
 async function login(event) {
   if (event) event.preventDefault();
-  if (state.authTab === "signup") return signup();
   if (!els.authForm.reportValidity()) return;
-  const email = els.authEmail.value.trim();
+  const identifier = els.authEmail.value.trim();
   const password = els.authPassword.value;
 
   if (supabaseClient) {
-    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-    if (error) return toast(error.message);
-    state.user = data.user;
+    const { data: edgeData, error: edgeErr } = await supabaseClient.functions.invoke("otp-auth", {
+      body: { action: "resolve_login_id", identifier, password }
+    });
+    if (edgeData?.session) {
+      await supabaseClient.auth.setSession(edgeData.session);
+      state.user = edgeData.user;
+    } else if (identifier.includes("@")) {
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email: identifier.toLowerCase(), password });
+      if (error) return toast(error.message);
+      state.user = data.user;
+    } else if (!/^SB-/i.test(identifier)) {
+      const phone = normalizePhoneInput(identifier);
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ phone, password });
+      if (error) return toast(error.message);
+      state.user = data.user;
+    } else {
+      return toast(await readEdgeInvokeError(edgeErr, edgeData));
+    }
     await loadProfile();
     await loadRemoteData();
   } else {
-    const id = email.toLowerCase();
-    const existing = getLocalUsersMap()[id];
-    state.user = existing?.user || { id, email };
-    state.profile = existing?.profile || { id, display_name: email.split("@")[0], role: "reader" };
+    const lookup = identifier.toUpperCase();
+    const users = Object.values(getLocalUsersMap());
+    const found = users.find((entry) => entry.profile?.account_code === lookup || entry.user?.id === identifier.toLowerCase());
+    state.user = found?.user || { id: identifier.toLowerCase(), email: identifier };
+    state.profile = found?.profile || { id: identifier.toLowerCase(), display_name: identifier.split("@")[0], role: "reader", account_code: makeAccountCode(identifier), has_password: true };
     saveLocalUserProfile(state.user, state.profile);
     loadLocalData();
   }
 
-  renderAll();
-  // AUTO-DETECT HIERARCHY: Admin ID automatically enters Admin panel; others go to Home
-  if (isAdmin()) {
-    setView("admin");
-    toast(`Welcome Admin (${state.profile.display_name}) — Admin Panel unlocked`);
-  } else {
-    setView("home");
-    toast(`Signed in as ${state.profile.display_name} (${currentRole()})`);
-  }
+  finishSignedInFlow(false);
 }
 
 async function activateDemoAccount(roleKey) {
@@ -2566,7 +2945,8 @@ const AI_TASK_LABELS = {
   summarize_book: "Summarize full book",
   takeaways: "Key takeaways",
   quiz: "Generate a study quiz",
-  explain: "Explain simply"
+  explain: "Explain simply",
+  translate_section: "Translate this page"
 };
 
 function updateAiProviderBadge(activeProvider = "") {
@@ -2665,11 +3045,17 @@ async function runReaderAiTask(task, customPrompt = "") {
   const pending = appendAiMessage("AI Assistant", "Analyzing book content...");
 
   try {
+    const targetLang = els.aiTranslateLang?.value || "hi";
+    const langLabel = window.SansBookAI.LANGUAGE_NAMES?.[targetLang] || targetLang;
+    if (task === "translate_section" && pending) {
+      pending.bodyEl.textContent = `Translating current page into ${langLabel}...`;
+    }
     const res = await window.SansBookAI.runBookAction({
       task,
       book,
       currentPage: state.currentPage,
       prompt: customPrompt,
+      targetLang,
       supabaseClient,
       isGuest: isGuest()
     });
@@ -2682,6 +3068,60 @@ async function runReaderAiTask(task, customPrompt = "") {
     const msg = err?.message || "AI request failed";
     if (pending) pending.bodyEl.textContent = `Could not complete AI request: ${msg}`;
     toast(msg);
+  }
+}
+
+async function runDetailBookSummary() {
+  const book = state.books.find((item) => item.id === state.detailBookId);
+  if (!book || !window.SansBookAI) return;
+  if (els.detailAiProviderBadge) els.detailAiProviderBadge.textContent = "Generating AI summary...";
+  if (els.detailAiText) els.detailAiText.textContent = `Summarizing "${book.title}"...`;
+  try {
+    const res = await window.SansBookAI.runBookAction({
+      task: "summarize_book",
+      book,
+      currentPage: 0,
+      supabaseClient,
+      isGuest: isGuest()
+    });
+    state.detailLastSummary = res.reply || "";
+    if (els.detailAiProviderBadge) els.detailAiProviderBadge.textContent = res.provider || "AI Summary";
+    if (els.detailAiText) els.detailAiText.textContent = state.detailLastSummary;
+  } catch (err) {
+    if (els.detailAiProviderBadge) els.detailAiProviderBadge.textContent = "Summary Error";
+    if (els.detailAiText) els.detailAiText.textContent = err?.message || "Could not summarize book.";
+  }
+}
+
+async function runDetailBookTranslate() {
+  const book = state.books.find((item) => item.id === state.detailBookId);
+  if (!book || !window.SansBookAI) return;
+  const targetLang = els.detailTranslateLang?.value || "hi";
+  const langLabel = window.SansBookAI.LANGUAGE_NAMES?.[targetLang] || targetLang;
+  if (els.detailAiProviderBadge) els.detailAiProviderBadge.textContent = `Translating to ${langLabel}...`;
+  if (els.detailAiText) els.detailAiText.textContent = "Translating book summary...";
+  try {
+    if (!state.detailLastSummary) {
+      const summaryRes = await window.SansBookAI.runBookAction({
+        task: "summarize_book",
+        book,
+        currentPage: 0,
+        supabaseClient,
+        isGuest: isGuest()
+      });
+      state.detailLastSummary = summaryRes.reply || book.description || book.title;
+    }
+    const res = await window.SansBookAI.translateText({
+      text: state.detailLastSummary,
+      targetLang,
+      supabaseClient,
+      isGuest: isGuest()
+    });
+    if (els.detailAiProviderBadge) els.detailAiProviderBadge.textContent = res.provider || `Translated (${langLabel})`;
+    if (els.detailAiText) els.detailAiText.textContent = res.reply || "";
+  } catch (err) {
+    if (els.detailAiProviderBadge) els.detailAiProviderBadge.textContent = "Translation Error";
+    if (els.detailAiText) els.detailAiText.textContent = err?.message || "Could not translate right now.";
   }
 }
 
@@ -2773,6 +3213,68 @@ async function handleAiAutoFill() {
   }
 }
 
+async function handleAdminAddMember(event) {
+  event.preventDefault();
+  if (!isAdmin()) return toast("Admin access required");
+  const displayName = els.adminAddName?.value.trim() || "";
+  const role = els.adminAddRole?.value || "reader";
+  const email = els.adminAddEmail?.value.trim().toLowerCase() || "";
+  const phone = els.adminAddPhone?.value.trim() ? normalizePhoneInput(els.adminAddPhone.value) : "";
+  const password = els.adminAddPass?.value || "";
+  if (!email && !phone) return toast("Enter an email or mobile number");
+  if (password && password.length < 6) return toast("Password must be at least 6 characters");
+
+  if (els.adminAddUserBtn) {
+    els.adminAddUserBtn.disabled = true;
+    els.adminAddUserBtn.textContent = "Saving...";
+  }
+  try {
+    if (supabaseClient) {
+      const { data, error } = await supabaseClient.functions.invoke("otp-auth", {
+        body: { action: "admin_create_member", displayName, role, email, phone, password }
+      });
+      if (error || !data?.ok) return toast(await readEdgeInvokeError(error, data));
+      await loadRemoteData();
+      toast(`Saved ${data.member?.display_name || email || phone} (${data.member?.role || role})`);
+    } else {
+      const id = (email || phone).toLowerCase();
+      const usersMap = getLocalUsersMap();
+      const code = usersMap[id]?.profile?.account_code || makeAccountCode(id);
+      usersMap[id] = {
+        user: { id, email, phone },
+        profile: { id, display_name: displayName || id, role, email: email || null, phone: phone || null, account_code: code, has_password: Boolean(password) }
+      };
+      localStorage.setItem("sansbook.localUsers", JSON.stringify(usersMap));
+      toast(`Added local member (${code})`);
+    }
+    els.adminAddUserForm?.reset();
+    renderAll();
+  } finally {
+    if (els.adminAddUserBtn) {
+      els.adminAddUserBtn.disabled = false;
+      els.adminAddUserBtn.textContent = "Add / Save Member";
+    }
+  }
+}
+
+async function handleAdminDeleteMember(profile) {
+  if (!isAdmin() || !profile?.id) return;
+  if (profile.id === currentUserId()) return toast("Cannot remove your own active Admin account");
+  if (supabaseClient) {
+    const { data, error } = await supabaseClient.functions.invoke("otp-auth", {
+      body: { action: "admin_delete_member", targetUserId: profile.id }
+    });
+    if (error || !data?.ok) return toast(await readEdgeInvokeError(error, data));
+    await loadRemoteData();
+  } else {
+    const usersMap = getLocalUsersMap();
+    delete usersMap[profile.id];
+    localStorage.setItem("sansbook.localUsers", JSON.stringify(usersMap));
+  }
+  renderAll();
+  toast(`Removed ${profile.display_name || "member"}`);
+}
+
 function bindEvents() {
   els.navBtns.forEach((btn) => btn.addEventListener("click", () => setView(btn.dataset.view)));
   document.querySelectorAll("[data-go]").forEach((btn) => btn.addEventListener("click", () => setView(btn.dataset.go)));
@@ -2781,10 +3283,26 @@ function bindEvents() {
   els.openAuthBtn.addEventListener("click", () => setView("login"));
   els.railAuthBtn?.addEventListener("click", () => setView(isAdmin() ? "admin" : "login"));
   els.logoutBtn.addEventListener("click", () => activateDemoAccount("guest"));
-  els.tabLoginBtn.addEventListener("click", () => setAuthTab("login"));
-  els.tabSignupBtn.addEventListener("click", () => setAuthTab("signup"));
-  els.authForm.addEventListener("submit", login);
-  els.signupSubmitBtn.addEventListener("click", signup);
+  els.accountSignOutBtn?.addEventListener("click", () => activateDemoAccount("guest"));
+  els.toggleAdminPhoneBtn?.addEventListener("click", () => {
+    state.showPrivatePhone = !state.showPrivatePhone;
+    renderAdmin();
+  });
+  els.adminAddUserForm?.addEventListener("submit", handleAdminAddMember);
+  els.tabEmailOtpBtn?.addEventListener("click", () => setAuthTab("email_otp"));
+  els.tabPhoneOtpBtn?.addEventListener("click", () => setAuthTab("phone_otp"));
+  els.tabPasswordBtn?.addEventListener("click", () => setAuthTab("password"));
+  els.otpAuthForm?.addEventListener("submit", sendOtp);
+  els.verifyOtpBtn?.addEventListener("click", verifyOtp);
+  els.resendOtpBtn?.addEventListener("click", () => sendOtp());
+  els.setPasswordForm?.addEventListener("submit", saveOptionalPassword);
+  els.copyAccountIdBtn?.addEventListener("click", async () => {
+    const code = els.profileAccountCode?.textContent || "";
+    if (!code) return;
+    await navigator.clipboard?.writeText(code).catch(() => {});
+    toast(`Copied Particular ID: ${code}`);
+  });
+  els.authForm?.addEventListener("submit", login);
   document.querySelectorAll("[data-demo-role]").forEach((btn) => btn.addEventListener("click", () => activateDemoAccount(btn.dataset.demoRole)));
 
   els.siteThemeBtn.addEventListener("click", () => {
@@ -3009,6 +3527,8 @@ function bindEvents() {
   });
 
   els.aiAutoFillBtn?.addEventListener("click", handleAiAutoFill);
+  els.detailAiSummaryBtn?.addEventListener("click", runDetailBookSummary);
+  els.detailAiTranslateBtn?.addEventListener("click", runDetailBookTranslate);
 
   els.closeAiConfigBtn?.addEventListener("click", () => els.aiConfigDialog?.close());
   els.aiProviderSelect?.addEventListener("change", syncAiConfigFieldVisibility);
@@ -3028,7 +3548,19 @@ function bindEvents() {
 
 async function init() {
   renderSectionInputs();
+  setAuthTab("email_otp");
   bindEvents();
+  if (supabaseClient) {
+    supabaseClient.auth.onAuthStateChange(async (eventName, session) => {
+      if (eventName === "SIGNED_IN" && session?.user && state.user?.id !== session.user.id) {
+        state.user = session.user;
+        await loadProfile();
+        await loadRemoteData();
+        finishSignedInFlow(true);
+      }
+    });
+  }
+  await loadExternalCatalog();
   await loadState();
   renderAll();
   const initial = location.hash.replace("#", "");

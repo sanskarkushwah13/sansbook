@@ -1836,6 +1836,103 @@ mark.inline-highlight {
   overflow-y: auto;
 }
 
+.ai-translate-bar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.ai-translate-bar select {
+  flex: 1;
+  min-width: 0;
+  background: #262c34;
+  color: #ffffff;
+  border: 1px solid #3c4552;
+  border-radius: 4px;
+  padding: 5px 7px;
+  font-size: 0.78rem;
+}
+
+.detail-ai-box {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-alt);
+  display: grid;
+  gap: 8px;
+}
+
+.detail-ai-box select {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 0.8rem;
+}
+
+.otp-verify-box,
+.account-profile-card {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-alt);
+  display: grid;
+  gap: 10px;
+}
+
+.otp-status-note {
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: var(--panel);
+  border-left: 3px solid var(--accent);
+  font-size: 0.83rem;
+}
+
+.account-id-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--panel);
+  border: 1px solid var(--accent-2);
+}
+
+.account-id-banner small {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.account-id-banner strong {
+  font-size: 1.12rem;
+  letter-spacing: 0.06em;
+  color: var(--accent-2);
+}
+
+.stack-form {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-identity-strip {
+  border-left: 4px solid var(--accent-2);
+}
+
+.admin-add-user-form {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-alt);
+}
+
 @media (max-width: 960px) {
   .archive-home-layout,
   .admin-layout,

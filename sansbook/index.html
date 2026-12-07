@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>SansBook Archive — Universal Digital Library</title>
-    <link rel="stylesheet" href="styles.css?v=12" />
+    <link rel="stylesheet" href="styles.css?v=16" />
   </head>
   <body>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -109,6 +109,17 @@
               <div class="rail-card rail-stats-card">
                 <span id="heroShelfCount">0 saved in shelf</span>
                 <small id="heroRepoBadge">0 public items live</small>
+              </div>
+
+              <div class="rail-card">
+                <div class="rail-head">
+                  <h3>Free PDF Catalog</h3>
+                  <span>PDF &amp; Links</span>
+                </div>
+                <div class="button-row" style="margin-top:6px;">
+                  <a class="mini-btn" style="display:inline-flex;align-items:center;text-decoration:none;" href="SansBook_Free_Books_Catalog.pdf" target="_blank" rel="noopener">Download Catalog PDF</a>
+                  <a class="mini-btn secondary" style="display:inline-flex;align-items:center;text-decoration:none;" href="FREE_BOOKS_PDF_LINKS.md" target="_blank" rel="noopener">All Links List</a>
+                </div>
               </div>
             </aside>
 
@@ -270,6 +281,19 @@
                   <button class="mini-btn secondary" type="button" data-ai-task="quiz">Study Quiz</button>
                   <button class="mini-btn secondary" type="button" data-ai-task="explain">Explain Simply</button>
                 </div>
+                <div class="ai-translate-bar">
+                  <select id="aiTranslateLang" aria-label="Translation language">
+                    <option value="hi">Hindi (हिन्दी)</option>
+                    <option value="en">English</option>
+                    <option value="sa">Sanskrit (संस्कृतम्)</option>
+                    <option value="es">Spanish</option>
+                    <option value="fr">French</option>
+                    <option value="de">German</option>
+                    <option value="ja">Japanese</option>
+                    <option value="ar">Arabic</option>
+                  </select>
+                  <button id="aiTranslateBtn" class="mini-btn secondary" type="button" data-ai-task="translate_section">Translate Page</button>
+                </div>
                 <div id="aiMessages" class="ai-messages">
                   <div class="ai-msg bot">
                     <small>AI Assistant</small>
@@ -424,56 +448,128 @@
           </div>
         </section>
 
-        <!-- LOGIN / ACCOUNT VIEW (AUTO-DETECTS ADMIN vs NORMAL ID HIERARCHY) -->
+        <!-- LOGIN / ACCOUNT VIEW (EMAIL & WHATSAPP OTP + OPTIONAL PASSWORD + PARTICULAR ID) -->
         <section id="loginView" class="view">
           <div class="admin-layout">
             <div class="panel">
               <div class="section-heading">
-                <h2>Account Sign In</h2>
-                <span id="authModeBadge">Auto-Role Detection</span>
+                <h2 id="authCardHeading">OTP Sign In</h2>
+                <span id="authModeBadge">Passwordless OTP</span>
               </div>
 
-              <div class="chip-row" role="tablist">
-                <button id="tabLoginBtn" class="chip active" type="button">Sign In</button>
-                <button id="tabSignupBtn" class="chip" type="button">Create Account</button>
-              </div>
-
-              <form id="authForm">
-                <label id="authNameWrap" class="hidden">
-                  Your Name
-                  <input id="authName" type="text" placeholder="e.g. Sanskar" />
-                </label>
-                <label>
-                  Email
-                  <input id="authEmail" type="email" required placeholder="you@example.com" />
-                </label>
-                <label>
-                  Password
-                  <input id="authPassword" type="password" required minlength="6" placeholder="Minimum 6 characters" />
-                </label>
-                <label id="authRoleWrap" class="hidden">
-                  Account Type
-                  <select id="authRole">
-                    <option value="reader">Reader (Shelf &amp; Sync)</option>
-                    <option value="author">Author (Library + Manage Uploads)</option>
-                  </select>
-                </label>
-                <div class="button-row">
-                  <button id="loginSubmitBtn" class="mini-btn" type="submit">Sign In</button>
-                  <button id="signupSubmitBtn" class="mini-btn hidden" type="button">Create Account</button>
+              <!-- Logged-in Account ID & Optional Password Card -->
+              <div id="accountProfileCard" class="account-profile-card hidden">
+                <div class="account-id-banner">
+                  <div>
+                    <small>Assigned Particular ID</small>
+                    <strong id="profileAccountCode">SB-GUEST</strong>
+                  </div>
+                  <button id="copyAccountIdBtn" class="mini-btn secondary" type="button">Copy ID</button>
                 </div>
-                <p class="muted-note">
-                  When you sign in, SansBook checks your account hierarchy automatically:
-                  <strong>Admin IDs</strong> unlock the Admin console automatically; <strong>Reader/Author IDs</strong> open Home.
-                </p>
-              </form>
+                <div class="hierarchy-list">
+                  <div class="list-item">
+                    <strong id="profileSummaryName">Member</strong>
+                    <span id="profileSummaryContact">Signed in via OTP</span>
+                    <span id="profilePasswordStatus" class="muted-note">Password not set (direct OTP active)</span>
+                  </div>
+                </div>
+                <form id="setPasswordForm" class="stack-form">
+                  <label>
+                    Create / Update Password (Optional)
+                    <input id="newAccountPassword" type="password" minlength="6" required placeholder="Min 6 chars (or leave unused for OTP-only login)" />
+                  </label>
+                  <div class="button-row">
+                    <button id="savePasswordBtn" class="mini-btn" type="submit">Save Password</button>
+                    <button id="accountSignOutBtn" class="mini-btn secondary" type="button">Sign Out</button>
+                  </div>
+                  <p class="muted-note">Once saved, you can sign in using your Particular ID, Email, or Mobile + Password — or keep using Email / WhatsApp OTP anytime.</p>
+                </form>
+              </div>
 
-              <div id="localDemoBox" class="demo-accounts-box hidden">
-                <h3>Local Quick Login</h3>
-                <div class="demo-grid">
-                  <button class="mini-btn secondary" type="button" data-demo-role="reader">Demo Reader</button>
-                  <button class="mini-btn secondary" type="button" data-demo-role="author">Demo Author</button>
-                  <button class="mini-btn secondary" type="button" data-demo-role="admin">Demo Admin</button>
+              <!-- Guest Sign-In Tabs -->
+              <div id="authGuestContainer">
+                <div class="chip-row" role="tablist">
+                  <button id="tabEmailOtpBtn" class="chip active" type="button">Email OTP</button>
+                  <button id="tabPhoneOtpBtn" class="chip" type="button">Mobile / WhatsApp OTP</button>
+                  <button id="tabPasswordBtn" class="chip" type="button">Password Sign In</button>
+                </div>
+
+                <!-- OTP Sign In / Auto-Register Form -->
+                <form id="otpAuthForm">
+                  <label id="otpEmailWrap">
+                    Email Address
+                    <input id="otpEmailInput" type="email" placeholder="you@example.com" />
+                  </label>
+                  <label id="otpPhoneWrap" class="hidden">
+                    Mobile / WhatsApp Number
+                    <input id="otpPhoneInput" type="tel" placeholder="+91 98765 43210" />
+                  </label>
+                  <label id="otpChannelWrap" class="hidden">
+                    Send OTP Via
+                    <select id="otpChannelSelect">
+                      <option value="whatsapp">WhatsApp Number (Direct OTP)</option>
+                      <option value="sms">Mobile SMS OTP</option>
+                    </select>
+                  </label>
+                  <div class="form-row-2">
+                    <label>
+                      Your Name (for new account)
+                      <input id="otpNameInput" type="text" placeholder="e.g. Sanskar" />
+                    </label>
+                    <label>
+                      Account Type
+                      <select id="otpRoleSelect">
+                        <option value="reader">Reader (Shelf &amp; Sync)</option>
+                        <option value="author">Author (Manage Uploads)</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="button-row">
+                    <button id="sendOtpBtn" class="mini-btn" type="submit">Send OTP</button>
+                  </div>
+
+                  <div id="otpVerifyBox" class="otp-verify-box hidden">
+                    <div id="otpStatusNote" class="otp-status-note">Enter the 6-digit OTP code sent to you.</div>
+                    <label>
+                      6-Digit OTP Code
+                      <input id="otpCodeInput" type="text" inputmode="numeric" maxlength="6" placeholder="123456" />
+                    </label>
+                    <div class="button-row">
+                      <button id="verifyOtpBtn" class="mini-btn" type="button">Verify &amp; Sign In</button>
+                      <button id="resendOtpBtn" class="mini-btn secondary" type="button">Resend OTP</button>
+                    </div>
+                  </div>
+
+                  <p class="muted-note">
+                    No password needed — login directly via <strong>Email OTP</strong> or <strong>WhatsApp / Mobile OTP</strong>. A unique <strong>Particular ID (SB-...)</strong> is assigned automatically, and you can optionally set a password afterwards.
+                  </p>
+                </form>
+
+                <!-- Optional Password Sign In Form (Supports Particular ID / Email / Mobile + Password) -->
+                <form id="authForm" class="hidden">
+                  <label>
+                    Particular ID, Email, or Mobile Number
+                    <input id="authEmail" type="text" required placeholder="SB-482910 or you@example.com or +919876543210" />
+                  </label>
+                  <label>
+                    Password
+                    <input id="authPassword" type="password" required minlength="6" placeholder="Your saved password" />
+                  </label>
+                  <div class="button-row">
+                    <button id="loginSubmitBtn" class="mini-btn" type="submit">Sign In with Password</button>
+                  </div>
+                  <p class="muted-note">
+                    New user? Switch to <strong>Email OTP</strong> or <strong>Mobile / WhatsApp OTP</strong> above to log in and get your Particular ID first.
+                  </p>
+                </form>
+
+                <div id="localDemoBox" class="demo-accounts-box hidden">
+                  <h3>Local Quick Login</h3>
+                  <div class="demo-grid">
+                    <button class="mini-btn secondary" type="button" data-demo-role="reader">Demo Reader</button>
+                    <button class="mini-btn secondary" type="button" data-demo-role="author">Demo Author</button>
+                    <button class="mini-btn secondary" type="button" data-demo-role="admin">Demo Admin</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -514,6 +610,20 @@
           </div>
 
           <div id="adminContent" class="admin-stack">
+            <div id="adminIdentityStrip" class="panel admin-identity-strip">
+              <div class="section-heading">
+                <div>
+                  <h2 id="adminWelcomeHeading">Admin Control Center</h2>
+                  <small id="adminIdentityMeta" class="muted-note">Private Admin Session</small>
+                </div>
+                <div class="button-row">
+                  <button id="toggleAdminPhoneBtn" class="mini-btn secondary" type="button">Show Private Contact</button>
+                  <button class="mini-btn" data-go="author" type="button">+ Add Book / Section</button>
+                  <button class="mini-btn secondary" data-go="login" type="button">My ID &amp; Password</button>
+                </div>
+              </div>
+            </div>
+
             <div class="admin-layout">
               <div class="panel">
                 <div class="section-heading">
@@ -543,6 +653,41 @@
                   <h2>Users &amp; Role Hierarchy</h2>
                   <span id="adminUserCount">0 users</span>
                 </div>
+                <form id="adminAddUserForm" class="admin-add-user-form">
+                  <div class="form-row-2">
+                    <label>
+                      Full Name
+                      <input id="adminAddName" type="text" placeholder="e.g. Member Name" />
+                    </label>
+                    <label>
+                      Role
+                      <select id="adminAddRole">
+                        <option value="reader">reader (Level 1)</option>
+                        <option value="author">author (Level 2)</option>
+                        <option value="admin">admin (Level 3)</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="form-row-2">
+                    <label>
+                      Email (Optional)
+                      <input id="adminAddEmail" type="email" placeholder="user@example.com" />
+                    </label>
+                    <label>
+                      Mobile / WhatsApp (Optional)
+                      <input id="adminAddPhone" type="tel" placeholder="+91 98765 43210" />
+                    </label>
+                  </div>
+                  <div class="form-row-2">
+                    <label>
+                      Password (Optional)
+                      <input id="adminAddPass" type="password" minlength="6" placeholder="Leave blank for OTP-only" />
+                    </label>
+                    <div class="button-row" style="align-items:flex-end;">
+                      <button id="adminAddUserBtn" class="mini-btn" type="submit">Add / Save Member</button>
+                    </div>
+                  </div>
+                </form>
                 <div id="adminUserList" class="stack-list"></div>
               </div>
 
@@ -659,9 +804,35 @@
 
             <div class="button-row">
               <button id="detailReadBtn" class="mini-btn" type="button">Read in BookReader</button>
+              <button id="detailAiSummaryBtn" class="mini-btn secondary" type="button">AI Summary</button>
               <button id="detailDownloadBtn" class="mini-btn secondary" type="button">Download</button>
               <button id="detailReportBtn" class="mini-btn secondary" type="button">Report</button>
             </div>
+          </div>
+        </div>
+
+        <div class="detail-ai-box">
+          <div class="section-heading">
+            <div>
+              <strong>AI Summary &amp; Translation</strong>
+              <small id="detailAiProviderBadge" class="muted-note">Instant book overview or multi-language translation</small>
+            </div>
+            <div class="button-row">
+              <select id="detailTranslateLang" aria-label="Translate book summary language">
+                <option value="hi">Hindi (हिन्दी)</option>
+                <option value="en">English</option>
+                <option value="sa">Sanskrit (संस्कृतम्)</option>
+                <option value="es">Spanish</option>
+                <option value="fr">French</option>
+                <option value="de">German</option>
+                <option value="ja">Japanese</option>
+                <option value="ar">Arabic</option>
+              </select>
+              <button id="detailAiTranslateBtn" class="mini-btn secondary" type="button">Translate</button>
+            </div>
+          </div>
+          <div id="detailAiOutput" class="ai-msg bot">
+            <p id="detailAiText">Click "AI Summary" to summarize this entire book, or click "Translate" to translate it.</p>
           </div>
         </div>
 
@@ -746,6 +917,7 @@
           <div class="book-actions">
             <button class="add-btn mini-btn" type="button">Save</button>
             <button class="read-btn mini-btn secondary" type="button">Read</button>
+            <button class="summary-btn mini-btn secondary" type="button">Summary</button>
             <button class="details-btn mini-btn secondary" type="button">Details</button>
           </div>
         </div>
@@ -813,10 +985,10 @@
     </dialog>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="config.js?v=12"></script>
-    <script src="parsers.js?v=12"></script>
-    <script src="storage.js?v=12"></script>
-    <script src="ai.js?v=12"></script>
-    <script src="app.js?v=12"></script>
+    <script src="config.js?v=16"></script>
+    <script src="parsers.js?v=16"></script>
+    <script src="storage.js?v=16"></script>
+    <script src="ai.js?v=16"></script>
+    <script src="app.js?v=16"></script>
   </body>
 </html>
