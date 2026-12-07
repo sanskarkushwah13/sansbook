@@ -4,24 +4,38 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>SansBook Archive — Universal Digital Library</title>
-    <link rel="stylesheet" href="styles.css?v=17" />
+    <link rel="icon" type="image/svg+xml" href="logo.svg?v=18" />
+    <link rel="stylesheet" href="styles.css?v=18" />
   </head>
   <body>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <div class="site-wrap">
-      <!-- ARCHIVE-STYLE TOP NAVIGATION BAR -->
+      <!-- AESTHETIC RESPONSIVE NAVIGATION BAR -->
       <header class="archive-topbar">
         <div class="nav-left">
           <a class="brand" href="#home" aria-label="SansBook Archive home">
-            <span class="temple-icon" aria-hidden="true">🏛️</span>
+            <span class="book-logo-mark" aria-hidden="true">
+              <svg viewBox="0 0 48 48" width="32" height="32" fill="none">
+                <rect x="4" y="3" width="40" height="42" rx="8" fill="#090a0d" stroke="#343c46" stroke-width="1.6"/>
+                <rect x="10" y="9" width="5" height="30" rx="1.5" fill="#030405" stroke="#2d343e" stroke-width="1"/>
+                <rect x="15" y="9" width="23" height="30" rx="2.5" fill="#101318" stroke="#454f5b" stroke-width="1.2"/>
+                <path d="M19 16h14M19 21h14M19 26h9" stroke="#f2f5f8" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M15 34.5h22.5v3.2H15z" fill="#f2f5f8" opacity="0.9"/>
+                <path d="M29 9v7.5l2.5-2 2.5 2V9z" fill="#38a39d"/>
+              </svg>
+            </span>
             <span class="brand-text">
               <strong>SansBook Archive</strong>
               <small id="backendStatus">Connecting...</small>
             </span>
           </a>
 
-          <nav class="nav-pills" aria-label="Main navigation">
+          <button id="mobileNavToggle" class="mobile-menu-btn" type="button" aria-label="Toggle navigation menu" aria-expanded="false">
+            <span></span><span></span><span></span>
+          </button>
+
+          <nav id="mainNavPills" class="nav-pills" aria-label="Main navigation">
             <button class="nav-btn active" type="button" data-view="home">Home</button>
             <button class="nav-btn" type="button" data-view="news">Research News</button>
             <button class="nav-btn" type="button" data-view="library">My Shelf</button>
@@ -41,15 +55,56 @@
       </header>
 
       <main class="main-content">
-        <!-- ARCHIVE.ORG-STYLE HOME VIEW -->
+        <!-- ARCHIVE.ORG-STYLE HOME VIEW WITH LONG FRONT COVER SHOWCASE -->
         <section id="homeView" class="view active">
-          <!-- Centered Archive Search Header + Media Type Strip -->
-          <div class="archive-hero">
-            <div class="archive-hero-title">
-              <span class="temple-badge" aria-hidden="true">🏛️</span>
-              <div>
-                <h1>SansBook Digital Archive</h1>
-                <p>Universal Access to Books, Texts, PDFs &amp; Presentations — Free to Read &amp; Upload.</p>
+          <!-- LONG EDITORIAL FRONT COVER + RANDOM 1-5 BOOK COVERS SHOWCASE -->
+          <div class="archive-hero front-cover-showcase">
+            <div class="hero-masthead-grid">
+              <div class="hero-masthead-copy">
+                <div class="hero-kicker">
+                  <span class="book-logo-mark lg" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+                      <rect x="4" y="3" width="40" height="42" rx="8" fill="#090a0d" stroke="#343c46" stroke-width="1.6"/>
+                      <rect x="10" y="9" width="5" height="30" rx="1.5" fill="#030405" stroke="#2d343e" stroke-width="1"/>
+                      <rect x="15" y="9" width="23" height="30" rx="2.5" fill="#101318" stroke="#454f5b" stroke-width="1.2"/>
+                      <path d="M19 16h14M19 21h14M19 26h9" stroke="#f2f5f8" stroke-width="1.8" stroke-linecap="round"/>
+                      <path d="M15 34.5h22.5v3.2H15z" fill="#f2f5f8" opacity="0.9"/>
+                      <path d="M29 9v7.5l2.5-2 2.5 2V9z" fill="#38a39d"/>
+                    </svg>
+                  </span>
+                  <span class="eyebrow">Universal Open-Access Digital Archive</span>
+                </div>
+                <h1>SansBook Digital Library &amp; BookReader</h1>
+                <p class="hero-lead">Read curated open-access books in Python, Machine Learning, Deep Learning, Quantum Computing &amp; Classic Literature — with 2-Page Spread reading, AI Summaries, Multi-Language Translation, and Live Academic Research News.</p>
+                <div class="hero-cta-row">
+                  <button id="shuffleCoversBtn" class="mini-btn" type="button">Shuffle 1–5 Front Covers</button>
+                  <label class="hero-count-picker" title="How many random covers to showcase">
+                    <span>Show Covers:</span>
+                    <select id="heroCoverCountSelect" aria-label="Number of random front covers">
+                      <option value="random" selected>Random (1–5)</option>
+                      <option value="5">5 Covers</option>
+                      <option value="4">4 Covers</option>
+                      <option value="3">3 Covers</option>
+                      <option value="2">2 Covers</option>
+                      <option value="1">1 Cover</option>
+                    </select>
+                  </label>
+                  <button id="heroNewsBtn" class="mini-btn secondary" type="button" data-go="news">Research News &amp; Blog</button>
+                </div>
+                <div class="hero-highlights">
+                  <span>52+ Verified Open Books</span>
+                  <span>2-Page Hardcover Reader</span>
+                  <span>AI Summary &amp; Hindi Translation</span>
+                  <span>Mobile &amp; Desktop Responsive</span>
+                </div>
+              </div>
+
+              <div class="hero-covers-panel">
+                <div class="hero-covers-head">
+                  <span id="featuredCoverBadge" class="eyebrow">Featured Front Covers (Random 1–5)</span>
+                  <small class="muted-note">Click any front cover to open in BookReader</small>
+                </div>
+                <div id="featuredCoversStage" class="featured-covers-stage"></div>
               </div>
             </div>
 
@@ -82,7 +137,15 @@
             <aside class="archive-side-rail">
               <div class="rail-card">
                 <div class="rail-brand-head">
-                  <span aria-hidden="true">🏛️</span>
+                  <span class="book-logo-mark sm" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" width="28" height="28" fill="none">
+                      <rect x="4" y="3" width="40" height="42" rx="8" fill="#090a0d" stroke="#343c46" stroke-width="1.6"/>
+                      <rect x="10" y="9" width="5" height="30" rx="1.5" fill="#030405"/>
+                      <rect x="15" y="9" width="23" height="30" rx="2.5" fill="#101318" stroke="#454f5b" stroke-width="1.2"/>
+                      <path d="M19 16h14M19 21h14M19 26h9" stroke="#f2f5f8" stroke-width="1.8" stroke-linecap="round"/>
+                      <path d="M29 9v7.5l2.5-2 2.5 2V9z" fill="#38a39d"/>
+                    </svg>
+                  </span>
                   <div>
                     <strong>SansBook</strong>
                     <small>Open Library &amp; Reader</small>
@@ -965,7 +1028,15 @@
       </main>
 
       <footer class="site-footer">
-        <span>🏛️ SansBook Digital Archive — Universal Access to Knowledge</span>
+        <span style="display:inline-flex;align-items:center;gap:8px;">
+          <svg viewBox="0 0 48 48" width="20" height="20" fill="none" aria-hidden="true">
+            <rect x="4" y="3" width="40" height="42" rx="8" fill="#090a0d" stroke="#343c46" stroke-width="1.6"/>
+            <rect x="15" y="9" width="23" height="30" rx="2.5" fill="#101318" stroke="#454f5b" stroke-width="1.2"/>
+            <path d="M19 16h14M19 21h14" stroke="#f2f5f8" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M29 9v7.5l2.5-2 2.5 2V9z" fill="#38a39d"/>
+          </svg>
+          SansBook Digital Archive — Universal Access to Knowledge
+        </span>
         <div class="footer-links">
           <button class="link-btn" type="button" data-go="legal">Legal &amp; Copyright Report</button>
           <button class="link-btn" type="button" data-go="login">Account Hierarchy</button>
@@ -1228,11 +1299,11 @@
     </dialog>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="config.js?v=17"></script>
-    <script src="parsers.js?v=17"></script>
-    <script src="storage.js?v=17"></script>
-    <script src="ai.js?v=17"></script>
-    <script src="news.js?v=17"></script>
-    <script src="app.js?v=17"></script>
+    <script src="config.js?v=18"></script>
+    <script src="parsers.js?v=18"></script>
+    <script src="storage.js?v=18"></script>
+    <script src="ai.js?v=18"></script>
+    <script src="news.js?v=18"></script>
+    <script src="app.js?v=18"></script>
   </body>
 </html>

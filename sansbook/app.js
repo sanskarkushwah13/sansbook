@@ -254,7 +254,10 @@ const state = {
   newsTimerId: null,
   selectedNewsId: null,
   communityPosts: [],
-  communityComments: []
+  communityComments: [],
+  featuredCovers: [],
+  featuredCoverCount: 0,
+  featuredCoverMode: "random"
 };
 
 const els = {
@@ -538,7 +541,13 @@ const els = {
   wosConfigForm: document.querySelector("#wosConfigForm"),
   closeNewsSourcesBtn: document.querySelector("#closeNewsSourcesBtn"),
   wosApiKeyInput: document.querySelector("#wosApiKeyInput"),
-  clearWosKeyBtn: document.querySelector("#clearWosKeyBtn")
+  clearWosKeyBtn: document.querySelector("#clearWosKeyBtn"),
+  mobileNavToggle: document.querySelector("#mobileNavToggle"),
+  mainNavPills: document.querySelector("#mainNavPills"),
+  shuffleCoversBtn: document.querySelector("#shuffleCoversBtn"),
+  heroCoverCountSelect: document.querySelector("#heroCoverCountSelect"),
+  featuredCoverBadge: document.querySelector("#featuredCoverBadge"),
+  featuredCoversStage: document.querySelector("#featuredCoversStage")
 };
 
 const currentUserId = () => state.user?.id || "guest";
@@ -959,6 +968,8 @@ function setView(viewName) {
 
   els.views.forEach((view) => view.classList.toggle("active", view.id === `${targetView}View`));
   els.navBtns.forEach((btn) => btn.classList.toggle("active", btn.dataset.view === targetView));
+  els.mainNavPills?.classList.remove("open");
+  els.mobileNavToggle?.setAttribute("aria-expanded", "false");
   if (location.hash.replace("#", "") !== targetView) {
     location.hash = targetView;
   }
@@ -1641,8 +1652,61 @@ function renderStats() {
   els.statReports.textContent = String(openReports);
 }
 
+function renderFeaturedCovers(forceReshuffle = false) {
+  if (!els.featuredCoversStage) return;
+  const pool = approvedBooks();
+  if (!pool.length) {
+    els.featuredCoversStage.innerHTML = "";
+    return;
+  }
+
+  if (forceReshuffle || !state.featuredCovers.length) {
+    const mode = state.featuredCoverMode || "random";
+    const targetCount = mode === "random"
+      ? (1 + Math.floor(Math.random() * 5))
+      : Math.min(5, Math.max(1, Number(mode) || 5));
+
+    const shuffled = [...pool];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    state.featuredCoverCount = Math.min(targetCount, shuffled.length);
+    state.featuredCovers = shuffled.slice(0, state.featuredCoverCount);
+  }
+
+  if (els.featuredCoverBadge) {
+    els.featuredCoverBadge.textContent = `Featured Front Covers (${state.featuredCovers.length} of 1–5 Random)`;
+  }
+
+  els.featuredCoversStage.innerHTML = "";
+  state.featuredCovers.forEach((book, idx) => {
+    const [a, b] = coverPairs[idx % coverPairs.length];
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "featured-cover-card";
+    card.style.setProperty("--cover-a", a);
+    card.style.setProperty("--cover-b", b);
+    card.title = `${book.title} by ${book.author} — Click to read`;
+    card.innerHTML = `
+      <div class="fc-top">
+        <span>${escapeHtml(book.category)}</span>
+        <span>${escapeHtml((book.doc_format || "book").toUpperCase())}</span>
+      </div>
+      <strong class="fc-title">${escapeHtml(book.title)}</strong>
+      <div class="fc-bottom">
+        <span class="fc-author">${escapeHtml(book.author)}</span>
+        <span class="fc-pill">Read Front Cover →</span>
+      </div>
+    `;
+    card.addEventListener("click", () => openReader(book.id));
+    els.featuredCoversStage.append(card);
+  });
+}
+
 function renderAll() {
   updateAccount();
+  renderFeaturedCovers(false);
   renderCategories();
   renderContinueReading();
   renderBooks();
@@ -4075,6 +4139,21 @@ async function deleteCommunityComment(commentId) {
 }
 
 function bindNewsEvents() {
+  els.mobileNavToggle?.addEventListener("click", () => {
+    const open = els.mainNavPills?.classList.toggle("open");
+    els.mobileNavToggle.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+
+  els.shuffleCoversBtn?.addEventListener("click", () => {
+    renderFeaturedCovers(true);
+    toast(`Shuffled ${state.featuredCovers.length} front cover${state.featuredCovers.length === 1 ? "" : "s"}!`);
+  });
+
+  els.heroCoverCountSelect?.addEventListener("change", () => {
+    state.featuredCoverMode = els.heroCoverCountSelect.value || "random";
+    renderFeaturedCovers(true);
+  });
+
   els.newsRefreshBtn?.addEventListener("click", () => syncResearchNews({ quiet: false }));
   els.newsAutoSyncToggle?.addEventListener("change", updateNewsAutoSyncTimer);
 

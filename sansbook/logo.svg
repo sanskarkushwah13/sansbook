@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="SansBook Dark Book Logo">
+  <rect x="6" y="4" width="52" height="56" rx="10" fill="#090a0d" stroke="#2c333c" stroke-width="2"/>
+  <path d="M18 12h25c2.2 0 4 1.8 4 4v32c0 2.2-1.8 4-4 4H18a4 4 0 0 1-4-4V16c0-2.2 1.8-4 4-4z" fill="#111419" stroke="#3c444f" stroke-width="1.5"/>
+  <rect x="14" y="12" width="6" height="40" rx="2" fill="#040507" stroke="#2f3742" stroke-width="1"/>
+  <rect x="22" y="16" width="21" height="27" rx="2" fill="#0b0d11" stroke="#3b434e" stroke-width="1.2"/>
+  <path d="M26 23h13M26 29h13M26 35h9" stroke="#eef2f6" stroke-width="2" stroke-linecap="round"/>
+  <path d="M20 46h25v4H20z" fill="#f3f5f8" opacity="0.92"/>
+  <path d="M36 12v10l3.5-2.6L43 22V12z" fill="#38a39d"/>
+</svg>
