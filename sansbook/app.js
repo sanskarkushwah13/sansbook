@@ -191,7 +191,7 @@ const DEMO_ACCOUNTS = {
 
 const ROLE_LEVEL = { guest: 0, reader: 1, author: 2, admin: 3 };
 const SUPPORTED_UPLOAD_EXTS = new Set(["pdf", "epub", "pptx", "ppt", "docx", "doc", "txt", "md", "html", "htm", "csv", "json"]);
-const VALID_VIEWS = ["home", "library", "reader", "author", "admin", "login", "legal"];
+const VALID_VIEWS = ["home", "news", "library", "reader", "author", "admin", "login", "legal"];
 
 const coverPairs = [
   ["#1f7a5b", "#d89d2b"],
@@ -242,7 +242,19 @@ const state = {
   pendingUploadAnalysis: null,
   pendingUploadFile: null,
   activeBlobUrl: null,
-  formSections: [{ title: "Section 1", text: "" }]
+  formSections: [{ title: "Section 1", text: "" }],
+  hasDiskServer: false,
+  newsItems: [],
+  newsStatuses: [],
+  newsTopic: "all",
+  newsKind: "all",
+  newsQuery: "",
+  newsLoading: false,
+  newsLastSynced: "",
+  newsTimerId: null,
+  selectedNewsId: null,
+  communityPosts: [],
+  communityComments: []
 };
 
 const els = {
@@ -475,7 +487,58 @@ const els = {
   detailTranslateLang: document.querySelector("#detailTranslateLang"),
   detailAiTranslateBtn: document.querySelector("#detailAiTranslateBtn"),
   detailAiProviderBadge: document.querySelector("#detailAiProviderBadge"),
-  detailAiText: document.querySelector("#detailAiText")
+  detailAiText: document.querySelector("#detailAiText"),
+  newsRefreshBtn: document.querySelector("#newsRefreshBtn"),
+  newsAutoSyncToggle: document.querySelector("#newsAutoSyncToggle"),
+  newsWriteToggleBtn: document.querySelector("#newsWriteToggleBtn"),
+  newsSourcesBtn: document.querySelector("#newsSourcesBtn"),
+  newsSearchInput: document.querySelector("#newsSearchInput"),
+  newsSearchBtn: document.querySelector("#newsSearchBtn"),
+  newsTopicChips: document.querySelector("#newsTopicChips"),
+  newsTypeTabs: document.querySelector("#newsTypeTabs"),
+  newsSyncStatus: document.querySelector("#newsSyncStatus"),
+  newsApiStatusStrip: document.querySelector("#newsApiStatusStrip"),
+  communityPostForm: document.querySelector("#communityPostForm"),
+  closeNewsWriterBtn: document.querySelector("#closeNewsWriterBtn"),
+  cancelNewsWriterBtn: document.querySelector("#cancelNewsWriterBtn"),
+  communityPostTitle: document.querySelector("#communityPostTitle"),
+  communityPostTopic: document.querySelector("#communityPostTopic"),
+  communityPostAuthor: document.querySelector("#communityPostAuthor"),
+  communityPostUrl: document.querySelector("#communityPostUrl"),
+  communityPostWhy: document.querySelector("#communityPostWhy"),
+  communityPostBody: document.querySelector("#communityPostBody"),
+  newsFeedCount: document.querySelector("#newsFeedCount"),
+  newsFeedList: document.querySelector("#newsFeedList"),
+  newsReaderEmpty: document.querySelector("#newsReaderEmpty"),
+  newsArticleWrap: document.querySelector("#newsArticleWrap"),
+  newsArticleSource: document.querySelector("#newsArticleSource"),
+  newsArticleTopic: document.querySelector("#newsArticleTopic"),
+  newsArticleDate: document.querySelector("#newsArticleDate"),
+  newsArticleTitle: document.querySelector("#newsArticleTitle"),
+  newsArticleMeta: document.querySelector("#newsArticleMeta"),
+  newsOpenBookReaderBtn: document.querySelector("#newsOpenBookReaderBtn"),
+  newsOfficialLink: document.querySelector("#newsOfficialLink"),
+  newsScholarLink: document.querySelector("#newsScholarLink"),
+  newsWosLink: document.querySelector("#newsWosLink"),
+  newsWhyCreatedBox: document.querySelector("#newsWhyCreatedBox"),
+  newsWhyCreatedText: document.querySelector("#newsWhyCreatedText"),
+  newsArticleBody: document.querySelector("#newsArticleBody"),
+  newsAiBadge: document.querySelector("#newsAiBadge"),
+  newsAiWhyBtn: document.querySelector("#newsAiWhyBtn"),
+  newsTranslateLang: document.querySelector("#newsTranslateLang"),
+  newsAiTranslateBtn: document.querySelector("#newsAiTranslateBtn"),
+  newsAiText: document.querySelector("#newsAiText"),
+  newsCommentCount: document.querySelector("#newsCommentCount"),
+  newsCommentForm: document.querySelector("#newsCommentForm"),
+  newsCommentAuthor: document.querySelector("#newsCommentAuthor"),
+  newsCommentType: document.querySelector("#newsCommentType"),
+  newsCommentBody: document.querySelector("#newsCommentBody"),
+  newsCommentList: document.querySelector("#newsCommentList"),
+  newsSourcesDialog: document.querySelector("#newsSourcesDialog"),
+  wosConfigForm: document.querySelector("#wosConfigForm"),
+  closeNewsSourcesBtn: document.querySelector("#closeNewsSourcesBtn"),
+  wosApiKeyInput: document.querySelector("#wosApiKeyInput"),
+  clearWosKeyBtn: document.querySelector("#clearWosKeyBtn")
 };
 
 const currentUserId = () => state.user?.id || "guest";
@@ -585,9 +648,32 @@ function loadLocalUser() {
   }
 }
 
+const STARTER_COMMUNITY_POSTS = [
+  {
+    id: "a1e4d92b-7c31-51a4-9f02-112233445501",
+    author_name: "SansBook Editorial Desk",
+    title: "Why Transformers Replaced RNNs & LSTMs in Modern AI",
+    topic: "AI & LLMs",
+    why_created: "Recurrent models processed tokens sequentially (O(N) steps), bottlenecking long-range context and blocking GPU parallelism.",
+    body: "Before 2017, sequence models processed tokens step-by-step from left to right. Multi-head self-attention allows every token to attend directly to every other token in parallel on GPUs, enabling scaling laws that unlocked GPT, Claude, and Gemini.\n\nRead 'Attention Is All You Need' in our library or discuss attention alternatives (Mamba / State Space Models) below.",
+    reference_url: "https://arxiv.org/pdf/1706.03762",
+    created_at: "2026-12-07T09:00:00Z"
+  },
+  {
+    id: "b2f5e83c-8d42-52b5-8e13-223344556602",
+    author_name: "SansBook Research Guild",
+    title: "Why Retrieval-Augmented Generation (RAG) Exists Alongside LLMs",
+    topic: "Machine Learning",
+    why_created: "Static LLM weights freeze knowledge at training cutoff and hallucinate under private/fresh queries. RAG decouples reasoning from live factual memory.",
+    body: "Even strong foundation models suffer from frozen training cutoffs and parametric hallucination. RAG indexes live PDFs and databases so models retrieve grounded passages with clickable citations at query time.",
+    reference_url: "https://arxiv.org/pdf/2312.10997",
+    created_at: "2026-12-07T08:30:00Z"
+  }
+];
+
 async function loadExternalCatalog() {
   try {
-    const res = await fetch("./books-catalog.json?v=16", { cache: "no-store" });
+    const res = await fetch("./books-catalog.json?v=17", { cache: "no-store" });
     if (!res.ok) return;
     const list = await res.json();
     if (Array.isArray(list)) {
@@ -619,6 +705,8 @@ function loadLocalData() {
   state.shelves = parseLocalJson(storageKey("shelves"), {});
   state.reports = parseLocalJson("sansbook.reports", []);
   state.reviews = parseLocalJson("sansbook.reviews", []);
+  state.communityPosts = parseLocalJson("sansbook.communityPosts", STARTER_COMMUNITY_POSTS);
+  state.communityComments = parseLocalJson("sansbook.communityComments", []);
   state.bookmarks = parseLocalJson(storageKey("bookmarks"), []);
   state.notes = parseLocalJson(storageKey("notes"), []);
   state.highlights = parseLocalJson(storageKey("highlights"), []);
@@ -628,7 +716,7 @@ function loadLocalData() {
 }
 
 function saveLocalData() {
-  localStorage.setItem("sansbook.books", JSON.stringify(state.books));
+  localStorage.setItem("sansbook.books", JSON.stringify(state.books.filter((b) => !String(b.id).startsWith("news-article-"))));
   localStorage.setItem(storageKey("library"), JSON.stringify(state.library));
   localStorage.setItem(storageKey("shelves"), JSON.stringify(state.shelves));
   localStorage.setItem("sansbook.reports", JSON.stringify(state.reports));
@@ -731,6 +819,18 @@ async function loadRemoteData() {
   state.reviews = reviews || parseLocalJson("sansbook.reviews", []);
   state.readingGoal = Number(localStorage.getItem(storageKey("readingGoal")) || 5);
 
+  const [{ data: remotePosts }, { data: remoteComments }] = await Promise.all([
+    supabaseClient.from("community_posts").select("*").order("created_at", { ascending: false }).limit(40),
+    supabaseClient.from("community_comments").select("*").order("created_at", { ascending: false }).limit(200)
+  ]);
+  const localPosts = parseLocalJson("sansbook.communityPosts", []);
+  const postIds = new Set((remotePosts || []).map((p) => p.id));
+  state.communityPosts = [...(remotePosts || []), ...localPosts.filter((p) => !postIds.has(p.id))];
+
+  const localComments = parseLocalJson("sansbook.communityComments", []);
+  const commentIds = new Set((remoteComments || []).map((c) => c.id));
+  state.communityComments = [...(remoteComments || []), ...localComments.filter((c) => !commentIds.has(c.id))];
+
   if (isAdmin()) {
     let { data: usersList, error: listErr } = await supabaseClient.rpc("admin_list_members");
     if (listErr) {
@@ -745,6 +845,7 @@ async function loadRemoteData() {
 
 async function loadState() {
   const hasDisk = await window.SansBookStorage.checkDiskServer();
+  state.hasDiskServer = hasDisk;
   els.backendStatus.textContent = supabaseClient ? "Cloud Ready" : (hasDisk ? "Local + Disk" : "Local Mode");
   if (els.diskSyncStatus) {
     els.diskSyncStatus.textContent = supabaseClient ? "Supabase Cloud" : (hasDisk ? "Disk Repo" : "Local");
@@ -860,6 +961,9 @@ function setView(viewName) {
   els.navBtns.forEach((btn) => btn.classList.toggle("active", btn.dataset.view === targetView));
   if (location.hash.replace("#", "") !== targetView) {
     location.hash = targetView;
+  }
+  if (targetView === "news" && !state.newsItems.length && !state.newsLoading) {
+    syncResearchNews({ quiet: true });
   }
 }
 
@@ -1547,6 +1651,7 @@ function renderAll() {
   renderAdmin();
   renderLegal();
   renderStats();
+  renderNews();
 }
 
 async function addToLibrary(bookId, shelf = "want") {
@@ -1976,10 +2081,12 @@ async function openReader(bookId) {
   resetReaderAiPanel(book);
   setView("reader");
   await renderReaderBook(book);
-  if (supabaseClient && book.status === "approved") {
+  if (supabaseClient && book.status === "approved" && /^[0-9a-f-]{36}$/i.test(String(bookId))) {
     Promise.resolve(supabaseClient.rpc("increment_book_views", { book_uuid: bookId })).catch(() => {});
   }
-  saveProgress(false).catch(() => {});
+  if (/^[0-9a-f-]{36}$/i.test(String(bookId))) {
+    saveProgress(false).catch(() => {});
+  }
 }
 
 function createSideEntry({ label, highlight = false, onJump, onDelete }) {
@@ -3530,6 +3637,8 @@ function bindEvents() {
   els.detailAiSummaryBtn?.addEventListener("click", runDetailBookSummary);
   els.detailAiTranslateBtn?.addEventListener("click", runDetailBookTranslate);
 
+  bindNewsEvents();
+
   els.closeAiConfigBtn?.addEventListener("click", () => els.aiConfigDialog?.close());
   els.aiProviderSelect?.addEventListener("change", syncAiConfigFieldVisibility);
   els.aiConfigForm?.addEventListener("submit", handleAiConfigSubmit);
@@ -3543,6 +3652,492 @@ function bindEvents() {
   window.addEventListener("hashchange", () => {
     const target = location.hash.replace("#", "");
     if (VALID_VIEWS.includes(target)) setView(target);
+  });
+}
+
+// =========================================================
+// RESEARCH NEWS, TECH PULSE & COMMUNITY BLOG MODULE
+// =========================================================
+
+function combinedNewsFeed() {
+  const communityNormalized = (state.communityPosts || []).map((p) => {
+    const title = p.title || "Community Blog";
+    const why = p.why_created || "";
+    const url = p.reference_url || "";
+    const authors = [p.author_name || "Community Author"];
+    const summaryText = why ? `${why}\n\n${p.body || ""}` : (p.body || "");
+    return {
+      id: `community:${p.id}`,
+      rawPostId: p.id,
+      user_id: p.user_id || null,
+      kind: "blog",
+      isCommunity: true,
+      source: "Community Blog",
+      sourceBadge: "Community Post",
+      title,
+      summary: p.body || why || "",
+      whyCreated: why,
+      topic: p.topic || "Latest Tech",
+      authors,
+      venue: "SansBook Community Desk",
+      published: String(p.created_at || "").slice(0, 10) || new Date().toISOString().slice(0, 10),
+      citations: null,
+      doi: "",
+      url: url || window.SansBookNews?.googleScholarUrl(title, authors) || "#",
+      pdfUrl: url.endsWith(".pdf") ? url : "",
+      scholarUrl: window.SansBookNews?.googleScholarUrl(title, authors) || `https://scholar.google.com/scholar?q=${encodeURIComponent(title)}`,
+      wosUrl: window.SansBookNews?.webOfScienceSearchUrl(title) || "https://www.webofscience.com/wos/woscc/basic-search",
+      fullText: `${summaryText}${url ? `\n\nReference Source: ${url}` : ""}`
+    };
+  });
+
+  const all = [...communityNormalized, ...(state.newsItems || [])];
+  const q = state.newsQuery.trim().toLowerCase();
+  return all.filter((item) => {
+    const kindOk = state.newsKind === "all" || item.kind === state.newsKind;
+    if (!kindOk) return false;
+    const topicOk = state.newsTopic === "all" || item.topic === state.newsTopic;
+    if (!topicOk) return false;
+    if (!q) return true;
+    return `${item.title} ${item.summary} ${item.whyCreated || ""} ${item.source} ${item.topic} ${(item.authors || []).join(" ")}`.toLowerCase().includes(q);
+  });
+}
+
+function commentCountForItem(itemId) {
+  return (state.communityComments || []).filter((c) => c.item_key === itemId).length;
+}
+
+function renderNewsApiBadges() {
+  if (!els.newsApiStatusStrip) return;
+  els.newsApiStatusStrip.innerHTML = "";
+  const statuses = state.newsStatuses || [];
+  statuses.forEach((st) => {
+    const badge = document.createElement("span");
+    badge.className = `news-api-badge ${st.ok ? "ok" : "warn"}`;
+    const countLabel = typeof st.count === "number" && !st.linkOnly && !st.requiresKey && !(st.note && st.count === 0)
+      ? ` (${st.count})`
+      : "";
+    badge.textContent = `${st.ok ? "●" : "○"} ${st.label}${countLabel}`;
+    if (st.note || st.error) badge.title = st.note || st.error;
+    els.newsApiStatusStrip.append(badge);
+  });
+}
+
+function renderNewsComments(item) {
+  if (!els.newsCommentList || !els.newsCommentCount) return;
+  const list = (state.communityComments || []).filter((c) => c.item_key === item.id);
+  els.newsCommentCount.textContent = pluralize(list.length, "comment");
+  els.newsCommentList.innerHTML = "";
+  if (!list.length) {
+    els.newsCommentList.innerHTML = '<div class="empty-inline">No community notes yet. Be the first to explain why this technology matters!</div>';
+    return;
+  }
+  const typeLabels = {
+    why_it_exists: "Why This Tech Came",
+    how_it_works: "How It Works",
+    discussion: "Discussion",
+    critique: "Critique / Limit"
+  };
+  list.forEach((comment) => {
+    const card = document.createElement("div");
+    card.className = "list-item";
+    const canDelete = !comment.id.startsWith("local-") && ((state.user?.id && comment.user_id === state.user.id) || isAdmin());
+    card.innerHTML = `
+      <div class="section-heading" style="margin-bottom:4px;">
+        <strong>${escapeHtml(comment.author_name || "Reader")} • <small>${escapeHtml(typeLabels[comment.comment_type] || "Discussion")}</small></strong>
+        <span class="muted-note">${escapeHtml(String(comment.created_at || "").slice(0, 10))}</span>
+      </div>
+      <p style="margin:0;white-space:pre-line;">${escapeHtml(comment.body)}</p>
+      ${canDelete ? `<div class="button-row" style="margin-top:6px;"><button class="mini-btn secondary" type="button" data-del-comment="${escapeHtml(comment.id)}">Remove</button></div>` : ""}
+    `;
+    card.querySelector("[data-del-comment]")?.addEventListener("click", () => deleteCommunityComment(comment.id));
+    els.newsCommentList.append(card);
+  });
+}
+
+function renderNewsArticle(item) {
+  if (!els.newsArticleWrap || !els.newsReaderEmpty) return;
+  if (!item) {
+    els.newsArticleWrap.classList.add("hidden");
+    els.newsReaderEmpty.classList.remove("hidden");
+    return;
+  }
+  els.newsReaderEmpty.classList.add("hidden");
+  els.newsArticleWrap.classList.remove("hidden");
+
+  els.newsArticleSource.textContent = item.sourceBadge || item.source;
+  els.newsArticleTopic.textContent = item.topic;
+  els.newsArticleDate.textContent = item.published || "";
+  els.newsArticleTitle.textContent = item.title;
+  const metaParts = [
+    item.authors?.length ? `By ${item.authors.join(", ")}` : "",
+    item.venue || "",
+    typeof item.citations === "number" ? `${item.citations} ${item.kind === "paper" ? "citations" : "points/reactions"}` : "",
+    item.doi ? `DOI: ${item.doi}` : ""
+  ].filter(Boolean);
+  els.newsArticleMeta.textContent = metaParts.join(" • ");
+
+  if (els.newsOfficialLink) {
+    const dest = item.pdfUrl || item.url || "#";
+    els.newsOfficialLink.href = dest;
+    els.newsOfficialLink.classList.toggle("hidden", dest === "#");
+  }
+  if (els.newsScholarLink) els.newsScholarLink.href = item.scholarUrl || "#";
+  if (els.newsWosLink) els.newsWosLink.href = item.wosUrl || "#";
+
+  if (els.newsWhyCreatedBox && els.newsWhyCreatedText) {
+    const hasWhy = Boolean(item.whyCreated && item.whyCreated.trim());
+    els.newsWhyCreatedBox.classList.toggle("hidden", !hasWhy);
+    els.newsWhyCreatedText.textContent = item.whyCreated || "";
+  }
+
+  if (els.newsArticleBody) {
+    els.newsArticleBody.innerHTML = "";
+    const paragraphs = String(item.fullText || item.summary || "").split(/\n+/).filter((p) => p.trim());
+    paragraphs.forEach((para) => {
+      const pEl = document.createElement("p");
+      pEl.textContent = para.trim();
+      els.newsArticleBody.append(pEl);
+    });
+  }
+
+  if (els.newsAiText) {
+    els.newsAiText.textContent = 'Click "Explain Why It Matters" to break down why this paper or technology emerged, or click "Translate".';
+  }
+  renderNewsComments(item);
+}
+
+function renderNews() {
+  if (!els.newsFeedList) return;
+  renderNewsApiBadges();
+
+  const items = combinedNewsFeed();
+  if (els.newsFeedCount) els.newsFeedCount.textContent = pluralize(items.length, "item");
+
+  if (!items.some((x) => x.id === state.selectedNewsId)) {
+    state.selectedNewsId = items[0]?.id || null;
+  }
+
+  els.newsFeedList.innerHTML = "";
+  if (!items.length) {
+    els.newsFeedList.innerHTML = state.newsLoading
+      ? '<div class="empty-inline">Fetching live OpenAlex, Crossref, arXiv, Hacker News &amp; DEV feeds...</div>'
+      : '<div class="empty-inline">No items match this filter. Try "All Topics" or click "Sync Live Feeds".</div>';
+    renderNewsArticle(null);
+    return;
+  }
+
+  items.forEach((item) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `news-feed-card${item.id === state.selectedNewsId ? " active" : ""}`;
+    const cCount = commentCountForItem(item.id);
+    btn.innerHTML = `
+      <div class="news-feed-card-top">
+        <span class="news-source-tag">${escapeHtml(item.sourceBadge || item.source)}</span>
+        <span>${escapeHtml(item.published || "")}${cCount ? ` • 💬 ${cCount}` : ""}</span>
+      </div>
+      <h4>${escapeHtml(item.title)}</h4>
+      <p>${escapeHtml(item.whyCreated || item.summary || "")}</p>
+    `;
+    btn.addEventListener("click", () => {
+      state.selectedNewsId = item.id;
+      renderNews();
+    });
+    els.newsFeedList.append(btn);
+  });
+
+  const activeItem = items.find((x) => x.id === state.selectedNewsId) || items[0];
+  renderNewsArticle(activeItem);
+}
+
+async function syncResearchNews({ quiet = false } = {}) {
+  if (!window.SansBookNews || state.newsLoading) return;
+  state.newsLoading = true;
+  if (els.newsRefreshBtn) els.newsRefreshBtn.disabled = true;
+  if (els.newsSyncStatus) els.newsSyncStatus.textContent = "Syncing OpenAlex, Crossref, arXiv, Hacker News & DEV.to...";
+  renderNews();
+
+  try {
+    const res = await window.SansBookNews.fetchAllFeeds({
+      query: state.newsQuery,
+      topic: state.newsTopic,
+      hasLocalApi: state.hasDiskServer
+    });
+    state.newsItems = res.items || [];
+    state.newsStatuses = res.statuses || [];
+    state.newsLastSynced = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    if (els.newsSyncStatus) {
+      els.newsSyncStatus.textContent = `Synced ${state.newsItems.length} live items at ${state.newsLastSynced}`;
+    }
+    if (!quiet) toast(`Loaded ${state.newsItems.length} live research & tech items`);
+  } catch (err) {
+    if (els.newsSyncStatus) els.newsSyncStatus.textContent = `Sync notice: ${err.message || "Network unavailable"}`;
+    if (!quiet) toast("Could not reach live feeds — showing community blogs");
+  } finally {
+    state.newsLoading = false;
+    if (els.newsRefreshBtn) els.newsRefreshBtn.disabled = false;
+    renderNews();
+  }
+}
+
+function updateNewsAutoSyncTimer() {
+  if (state.newsTimerId) {
+    clearInterval(state.newsTimerId);
+    state.newsTimerId = null;
+  }
+  if (els.newsAutoSyncToggle?.checked) {
+    state.newsTimerId = setInterval(() => {
+      syncResearchNews({ quiet: true });
+    }, 5 * 60 * 1000);
+  }
+}
+
+function openNewsArticleInBookReader() {
+  const item = combinedNewsFeed().find((x) => x.id === state.selectedNewsId);
+  if (!item) return;
+  const toSlug = (val) => (window.SansBookParser?.slugify ? window.SansBookParser.slugify(val) : String(val || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""));
+  const bookId = `news-article-${item.id.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+  let existing = state.books.find((b) => b.id === bookId);
+  if (!existing) {
+    existing = normalizeBook({
+      id: bookId,
+      title: item.title,
+      author: (item.authors || []).join(", ") || item.source,
+      category: item.topic || "Latest Tech",
+      tags: ["research-news", toSlug(item.source)],
+      language: "English",
+      license: item.source,
+      doc_format: "guide",
+      description: item.whyCreated || item.summary || "",
+      status: "approved",
+      file_name: `${toSlug(item.title)}.pdf`,
+      file_url: item.pdfUrl || item.url || "",
+      chapters: [
+        { title: "1. Full Abstract & Article", text: item.fullText || item.summary || item.title },
+        {
+          title: "2. Why This Technology Exists & Context",
+          text: `${item.whyCreated || "Published as a peer-reviewed paper / live industry breakthrough."}\n\nSource: ${item.source}\nVenue: ${item.venue || "Open Research Wire"}\nGoogle Scholar Search: ${item.scholarUrl}\nWeb of Science Lookup: ${item.wosUrl}`
+        }
+      ],
+      views: 1,
+      downloads: 0
+    });
+    state.books.unshift(existing);
+  }
+  openReader(existing.id);
+}
+
+async function runNewsAiExplain() {
+  const item = combinedNewsFeed().find((x) => x.id === state.selectedNewsId);
+  if (!item || !window.SansBookAI || !els.newsAiText) return;
+  els.newsAiText.textContent = "Analyzing why this technology was created and how it works...";
+  const virtualBook = {
+    title: item.title,
+    author: (item.authors || []).join(", ") || item.source,
+    category: item.topic,
+    description: item.whyCreated || item.summary,
+    chapters: [{ title: item.source, text: item.fullText || item.summary }]
+  };
+  try {
+    const res = await window.SansBookAI.runBookAction({
+      task: "qa",
+      book: virtualBook,
+      currentPage: 0,
+      prompt: "Explain clearly: 1) Why did this technology or research paper come about (what problem did old methods have)? 2) How does it work simply? 3) What is its real-world impact?",
+      supabaseClient,
+      isGuest: isGuest()
+    });
+    if (els.newsAiBadge) els.newsAiBadge.textContent = res.provider || "Built-In Smart AI";
+    els.newsAiText.textContent = res.reply || "Explanation ready.";
+  } catch (err) {
+    els.newsAiText.textContent = `Could not generate AI explanation: ${err.message || err}`;
+  }
+}
+
+async function runNewsAiTranslate() {
+  const item = combinedNewsFeed().find((x) => x.id === state.selectedNewsId);
+  if (!item || !window.SansBookAI || !els.newsAiText) return;
+  const targetLang = els.newsTranslateLang?.value || "hi";
+  els.newsAiText.textContent = "Translating article...";
+  const virtualBook = {
+    title: item.title,
+    author: (item.authors || []).join(", ") || item.source,
+    category: item.topic,
+    description: item.whyCreated || item.summary,
+    chapters: [{ title: item.source, text: item.fullText || item.summary }]
+  };
+  try {
+    const res = await window.SansBookAI.runBookAction({
+      task: "translate",
+      book: virtualBook,
+      currentPage: 0,
+      targetLang,
+      supabaseClient,
+      isGuest: isGuest()
+    });
+    if (els.newsAiBadge) els.newsAiBadge.textContent = res.provider || "Translator";
+    els.newsAiText.textContent = res.reply || "";
+  } catch (err) {
+    els.newsAiText.textContent = `Translation failed: ${err.message || err}`;
+  }
+}
+
+async function handleCommunityPostSubmit(event) {
+  event.preventDefault();
+  const title = els.communityPostTitle?.value.trim() || "";
+  const topic = els.communityPostTopic?.value || "AI & LLMs";
+  const authorName = els.communityPostAuthor?.value.trim() || state.profile?.display_name || "Guest Contributor";
+  const refUrl = els.communityPostUrl?.value.trim() || "";
+  const whyCreated = els.communityPostWhy?.value.trim() || "";
+  const body = els.communityPostBody?.value.trim() || "";
+  if (title.length < 2 || body.length < 10) {
+    return toast("Please provide a title and at least 10 characters in the blog body");
+  }
+  const toSlug = (val) => (window.SansBookParser?.slugify ? window.SansBookParser.slugify(val) : String(val || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""));
+
+  const newPost = {
+    id: crypto.randomUUID ? crypto.randomUUID() : `local-${Date.now()}`,
+    user_id: !isGuest() && state.user?.id ? state.user.id : null,
+    author_name: authorName,
+    title,
+    topic,
+    why_created: whyCreated,
+    body,
+    reference_url: refUrl || null,
+    tags: [toSlug(topic), "community-blog"],
+    created_at: new Date().toISOString()
+  };
+
+  if (supabaseClient) {
+    const { data, error } = await supabaseClient.from("community_posts").insert(newPost).select("*").single();
+    if (error) {
+      toast(`Saved locally (Cloud notice: ${error.message})`);
+    } else if (data) {
+      newPost.id = data.id;
+      newPost.created_at = data.created_at;
+    }
+  }
+
+  state.communityPosts = [newPost, ...(state.communityPosts || [])];
+  localStorage.setItem("sansbook.communityPosts", JSON.stringify(state.communityPosts.slice(0, 50)));
+  state.selectedNewsId = `community:${newPost.id}`;
+  state.newsKind = "all";
+  els.communityPostForm?.reset();
+  els.communityPostForm?.classList.add("hidden");
+  renderNews();
+  toast("Community blog published!");
+}
+
+async function handleNewsCommentSubmit(event) {
+  event.preventDefault();
+  const activeItem = combinedNewsFeed().find((x) => x.id === state.selectedNewsId);
+  if (!activeItem) return toast("Select an article first");
+  const authorName = els.newsCommentAuthor?.value.trim() || state.profile?.display_name || "Guest Reader";
+  const commentType = els.newsCommentType?.value || "discussion";
+  const body = els.newsCommentBody?.value.trim() || "";
+  if (body.length < 2) return toast("Please write a comment before posting");
+
+  const commentRow = {
+    id: crypto.randomUUID ? crypto.randomUUID() : `local-${Date.now()}`,
+    item_key: activeItem.id,
+    item_title: activeItem.title.slice(0, 200),
+    user_id: !isGuest() && state.user?.id ? state.user.id : null,
+    author_name: authorName,
+    comment_type: commentType,
+    body,
+    created_at: new Date().toISOString()
+  };
+
+  if (supabaseClient) {
+    const { data, error } = await supabaseClient.from("community_comments").insert(commentRow).select("*").single();
+    if (!error && data) {
+      commentRow.id = data.id;
+      commentRow.created_at = data.created_at;
+    }
+  }
+
+  state.communityComments = [commentRow, ...(state.communityComments || [])];
+  localStorage.setItem("sansbook.communityComments", JSON.stringify(state.communityComments.slice(0, 200)));
+  if (els.newsCommentBody) els.newsCommentBody.value = "";
+  renderNews();
+  toast("Comment posted!");
+}
+
+async function deleteCommunityComment(commentId) {
+  if (supabaseClient) {
+    await supabaseClient.from("community_comments").delete().eq("id", commentId);
+  }
+  state.communityComments = (state.communityComments || []).filter((c) => c.id !== commentId);
+  localStorage.setItem("sansbook.communityComments", JSON.stringify(state.communityComments.slice(0, 200)));
+  renderNews();
+  toast("Comment removed");
+}
+
+function bindNewsEvents() {
+  els.newsRefreshBtn?.addEventListener("click", () => syncResearchNews({ quiet: false }));
+  els.newsAutoSyncToggle?.addEventListener("change", updateNewsAutoSyncTimer);
+
+  els.newsWriteToggleBtn?.addEventListener("click", () => {
+    const hidden = els.communityPostForm?.classList.toggle("hidden");
+    if (!hidden && els.communityPostAuthor && !els.communityPostAuthor.value && state.profile?.display_name && state.profile.display_name !== "Guest Visitor") {
+      els.communityPostAuthor.value = state.profile.display_name;
+    }
+  });
+  els.closeNewsWriterBtn?.addEventListener("click", () => els.communityPostForm?.classList.add("hidden"));
+  els.cancelNewsWriterBtn?.addEventListener("click", () => els.communityPostForm?.classList.add("hidden"));
+  els.communityPostForm?.addEventListener("submit", handleCommunityPostSubmit);
+
+  els.newsSearchBtn?.addEventListener("click", () => {
+    state.newsQuery = els.newsSearchInput?.value.trim() || "";
+    syncResearchNews({ quiet: false });
+  });
+  els.newsSearchInput?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      state.newsQuery = els.newsSearchInput?.value.trim() || "";
+      syncResearchNews({ quiet: false });
+    }
+  });
+
+  els.newsTopicChips?.querySelectorAll("[data-news-topic]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.newsTopic = btn.dataset.newsTopic || "all";
+      els.newsTopicChips.querySelectorAll("[data-news-topic]").forEach((b) => b.classList.toggle("active", b === btn));
+      syncResearchNews({ quiet: true });
+    });
+  });
+
+  els.newsTypeTabs?.querySelectorAll("[data-news-kind]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.newsKind = btn.dataset.newsKind || "all";
+      els.newsTypeTabs.querySelectorAll("[data-news-kind]").forEach((b) => b.classList.toggle("active", b === btn));
+      renderNews();
+    });
+  });
+
+  els.newsOpenBookReaderBtn?.addEventListener("click", openNewsArticleInBookReader);
+  els.newsAiWhyBtn?.addEventListener("click", runNewsAiExplain);
+  els.newsAiTranslateBtn?.addEventListener("click", runNewsAiTranslate);
+  els.newsCommentForm?.addEventListener("submit", handleNewsCommentSubmit);
+
+  els.newsSourcesBtn?.addEventListener("click", () => {
+    if (els.wosApiKeyInput && window.SansBookNews) {
+      els.wosApiKeyInput.value = window.SansBookNews.getWosKey();
+    }
+    els.newsSourcesDialog?.showModal();
+  });
+  els.closeNewsSourcesBtn?.addEventListener("click", () => els.newsSourcesDialog?.close());
+  els.wosConfigForm?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    window.SansBookNews?.saveWosKey(els.wosApiKeyInput?.value || "");
+    els.newsSourcesDialog?.close();
+    syncResearchNews({ quiet: false });
+  });
+  els.clearWosKeyBtn?.addEventListener("click", () => {
+    if (els.wosApiKeyInput) els.wosApiKeyInput.value = "";
+    window.SansBookNews?.saveWosKey("");
+    toast("Cleared Web of Science key");
   });
 }
 
@@ -3569,6 +4164,8 @@ async function init() {
   } else {
     setView(isAdmin() ? "admin" : "home");
   }
+  updateNewsAutoSyncTimer();
+  syncResearchNews({ quiet: true });
 }
 
 init();

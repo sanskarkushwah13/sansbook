@@ -1933,11 +1933,243 @@ mark.inline-highlight {
   background: var(--surface-alt);
 }
 
+/* RESEARCH NEWS & COMMUNITY BLOG DESK */
+.news-hero {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.news-hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.news-hero-top h2 {
+  margin: 2px 0 4px;
+}
+
+.news-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.news-auto-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--ink);
+  cursor: pointer;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-alt);
+}
+
+.news-auto-toggle input {
+  width: auto;
+  margin: 0;
+}
+
+.news-search-bar {
+  margin: 0;
+}
+
+.news-subbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.news-api-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.news-api-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+  color: var(--ink);
+}
+
+.news-api-badge.ok {
+  border-color: var(--accent);
+}
+
+.news-api-badge.warn {
+  opacity: 0.82;
+}
+
+.news-writer-panel {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+  border-left: 4px solid var(--accent);
+}
+
+.news-desk-layout {
+  display: grid;
+  grid-template-columns: minmax(290px, 380px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.news-feed-col {
+  max-height: 82vh;
+  overflow-y: auto;
+}
+
+.news-feed-list {
+  display: grid;
+  gap: 8px;
+}
+
+.news-feed-card {
+  width: 100%;
+  text-align: left;
+  padding: 10px 11px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+  color: var(--ink);
+  display: grid;
+  gap: 4px;
+  font-weight: 400;
+}
+
+.news-feed-card:hover {
+  filter: none;
+  border-color: var(--accent-2);
+}
+
+.news-feed-card.active {
+  border-color: var(--accent);
+  background: var(--panel);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.news-feed-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.news-source-tag {
+  font-weight: 700;
+  color: var(--accent-2);
+}
+
+.news-feed-card h4 {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.32;
+}
+
+.news-feed-card p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.news-article-head {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.news-article-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.news-article-head h2 {
+  margin: 0;
+  font-size: 1.32rem;
+  line-height: 1.3;
+}
+
+.news-reader-sheet {
+  margin: 14px 0;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-alt);
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.72;
+  font-size: 1rem;
+}
+
+.news-why-box {
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-left: 4px solid var(--accent);
+  border-radius: 4px;
+  background: var(--panel);
+  font-family: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+  font-size: 0.88rem;
+}
+
+.news-why-box p {
+  margin: 4px 0 0;
+}
+
+.news-article-body p {
+  margin: 0 0 12px;
+}
+
+.news-comments-box {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 10px;
+}
+
+.news-comment-form {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+}
+
 @media (max-width: 960px) {
   .archive-home-layout,
   .admin-layout,
-  .library-overview {
+  .library-overview,
+  .news-desk-layout {
     grid-template-columns: 1fr;
+  }
+
+  .news-feed-col {
+    max-height: 380px;
   }
 
   .archive-side-rail {

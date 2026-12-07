@@ -266,3 +266,61 @@ $$;
 
 grant execute on function public.increment_book_views(uuid) to anon, authenticated;
 grant execute on function public.increment_book_downloads(uuid) to anon, authenticated;
+
+-- Research News Community Blogs & Comments
+create table if not exists community_posts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references profiles(id) on delete set null,
+  author_name text not null check (char_length(trim(author_name)) between 1 and 120),
+  title text not null check (char_length(trim(title)) between 2 and 240),
+  topic text not null default 'AI & LLMs',
+  why_created text not null default '',
+  body text not null check (char_length(trim(body)) between 10 and 20000),
+  reference_url text,
+  tags text[] not null default '{}',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists community_comments (
+  id uuid primary key default gen_random_uuid(),
+  item_key text not null check (char_length(trim(item_key)) between 1 and 300),
+  item_title text not null default '',
+  user_id uuid references profiles(id) on delete set null,
+  author_name text not null check (char_length(trim(author_name)) between 1 and 120),
+  comment_type text not null default 'discussion' check (comment_type in ('discussion', 'why_it_exists', 'how_it_works', 'critique')),
+  body text not null check (char_length(trim(body)) between 2 and 4000),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists community_posts_created_idx on community_posts (created_at desc);
+create index if not exists community_posts_user_id_idx on community_posts (user_id);
+create index if not exists community_posts_topic_idx on community_posts (topic);
+create index if not exists community_comments_item_idx on community_comments (item_key, created_at desc);
+create index if not exists community_comments_user_id_idx on community_comments (user_id);
+
+alter table community_posts enable row level security;
+alter table community_comments enable row level security;
+
+create policy "community posts are public" on community_posts
+  for select to anon, authenticated using (true);
+create policy "authenticated users create community posts" on community_posts
+  for insert to authenticated with check (user_id = (select auth.uid()));
+create policy "visitors create guest community posts" on community_posts
+  for insert to anon with check (user_id is null);
+create policy "owners or admins update community posts" on community_posts
+  for update to authenticated
+  using (user_id = (select auth.uid()) or exists (select 1 from profiles where profiles.id = (select auth.uid()) and profiles.role = 'admin'))
+  with check (user_id = (select auth.uid()) or exists (select 1 from profiles where profiles.id = (select auth.uid()) and profiles.role = 'admin'));
+create policy "owners or admins delete community posts" on community_posts
+  for delete to authenticated
+  using (user_id = (select auth.uid()) or exists (select 1 from profiles where profiles.id = (select auth.uid()) and profiles.role = 'admin'));
+
+create policy "community comments are public" on community_comments
+  for select to anon, authenticated using (true);
+create policy "authenticated users create comments" on community_comments
+  for insert to authenticated with check (user_id = (select auth.uid()));
+create policy "visitors create guest comments" on community_comments
+  for insert to anon with check (user_id is null);
+create policy "owners or admins delete comments" on community_comments
+  for delete to authenticated
+  using (user_id = (select auth.uid()) or exists (select 1 from profiles where profiles.id = (select auth.uid()) and profiles.role = 'admin'));

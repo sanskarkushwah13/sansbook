@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>SansBook Archive — Universal Digital Library</title>
-    <link rel="stylesheet" href="styles.css?v=16" />
+    <link rel="stylesheet" href="styles.css?v=17" />
   </head>
   <body>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -23,6 +23,7 @@
 
           <nav class="nav-pills" aria-label="Main navigation">
             <button class="nav-btn active" type="button" data-view="home">Home</button>
+            <button class="nav-btn" type="button" data-view="news">Research News</button>
             <button class="nav-btn" type="button" data-view="library">My Shelf</button>
             <button class="nav-btn" type="button" data-view="author">Upload</button>
             <button class="nav-btn" type="button" data-view="reader">BookReader</button>
@@ -120,6 +121,15 @@
                   <a class="mini-btn" style="display:inline-flex;align-items:center;text-decoration:none;" href="SansBook_Free_Books_Catalog.pdf" target="_blank" rel="noopener">Download Catalog PDF</a>
                   <a class="mini-btn secondary" style="display:inline-flex;align-items:center;text-decoration:none;" href="FREE_BOOKS_PDF_LINKS.md" target="_blank" rel="noopener">All Links List</a>
                 </div>
+              </div>
+
+              <div class="rail-card">
+                <div class="rail-head">
+                  <h3>Research &amp; Tech News</h3>
+                  <span>Live Feeds</span>
+                </div>
+                <p class="muted-note" style="margin:6px 0 8px;">Auto-synced papers (OpenAlex, arXiv, Crossref), trending tech blogs &amp; community comments.</p>
+                <button id="railNewsBtn" class="mini-btn" type="button" data-go="news">Open Research News</button>
               </div>
             </aside>
 
@@ -756,6 +766,202 @@
             </div>
           </div>
         </section>
+
+        <!-- RESEARCH NEWS, TECH PULSE & COMMUNITY BLOG VIEW -->
+        <section id="newsView" class="view">
+          <div class="news-hero panel">
+            <div class="news-hero-top">
+              <div>
+                <span class="eyebrow">Live Academic &amp; Technology Wire</span>
+                <h2>Research News, Tech Breakthroughs &amp; Community Blog</h2>
+                <p class="muted-note">Auto-fetching latest papers &amp; tech updates from OpenAlex, Crossref, arXiv, Hacker News &amp; DEV Community — with Book-Reader article mode, AI explanations &amp; community discussion.</p>
+              </div>
+              <div class="news-hero-actions">
+                <button id="newsRefreshBtn" class="mini-btn" type="button">Sync Live Feeds</button>
+                <label class="news-auto-toggle">
+                  <input id="newsAutoSyncToggle" type="checkbox" checked />
+                  <span>Auto-Sync (5m)</span>
+                </label>
+                <button id="newsWriteToggleBtn" class="mini-btn secondary" type="button">+ Write Blog</button>
+                <button id="newsSourcesBtn" class="mini-btn secondary" type="button">APIs &amp; Scholar</button>
+              </div>
+            </div>
+
+            <div class="archive-search-box news-search-bar" role="search">
+              <input id="newsSearchInput" type="search" placeholder="Search papers, AI breakthroughs, Quantum Computing, or technology blogs..." />
+              <button id="newsSearchBtn" class="mini-btn" type="button">Fetch Topic</button>
+            </div>
+
+            <div id="newsTopicChips" class="chip-row" aria-label="Research and technology topics">
+              <button class="chip active" type="button" data-news-topic="all">All Topics</button>
+              <button class="chip" type="button" data-news-topic="AI & LLMs">AI &amp; LLMs</button>
+              <button class="chip" type="button" data-news-topic="Machine Learning">Machine Learning</button>
+              <button class="chip" type="button" data-news-topic="Quantum Computing">Quantum Computing</button>
+              <button class="chip" type="button" data-news-topic="Python & Software">Python &amp; Software</button>
+              <button class="chip" type="button" data-news-topic="Robotics & Hardware">Robotics &amp; Hardware</button>
+            </div>
+
+            <div class="news-subbar">
+              <div id="newsTypeTabs" class="chip-row" aria-label="Feed stream filter">
+                <button class="chip active" type="button" data-news-kind="all">All Streams</button>
+                <button class="chip" type="button" data-news-kind="paper">Research Papers</button>
+                <button class="chip" type="button" data-news-kind="news">Tech News</button>
+                <button class="chip" type="button" data-news-kind="blog">Blogs &amp; Community</button>
+              </div>
+              <span id="newsSyncStatus" class="muted-note">Ready to sync live research feeds...</span>
+            </div>
+
+            <div id="newsApiStatusStrip" class="news-api-strip"></div>
+          </div>
+
+          <!-- COLLAPSIBLE COMMUNITY BLOG WRITER -->
+          <form id="communityPostForm" class="panel news-writer-panel hidden">
+            <div class="section-heading">
+              <div>
+                <span class="eyebrow">Community Blog Desk</span>
+                <h3>Publish a Tech Explainer or Research Blog</h3>
+              </div>
+              <button id="closeNewsWriterBtn" class="mini-btn secondary icon-btn" type="button" aria-label="Close">X</button>
+            </div>
+            <div class="form-row-2">
+              <label>
+                Blog / Article Title
+                <input id="communityPostTitle" type="text" required placeholder="e.g. Why Mixture-of-Experts Cuts LLM Inference Cost" />
+              </label>
+              <label>
+                Topic Section
+                <select id="communityPostTopic">
+                  <option value="AI & LLMs">AI &amp; LLMs</option>
+                  <option value="Machine Learning">Machine Learning</option>
+                  <option value="Quantum Computing">Quantum Computing</option>
+                  <option value="Python & Software">Python &amp; Software</option>
+                  <option value="Robotics & Hardware">Robotics &amp; Hardware</option>
+                  <option value="Latest Tech">Latest Tech</option>
+                </select>
+              </label>
+            </div>
+            <div class="form-row-2">
+              <label>
+                Author Display Name
+                <input id="communityPostAuthor" type="text" placeholder="Your name or handle (auto-filled when signed in)" />
+              </label>
+              <label>
+                Reference Paper / Source URL (Optional)
+                <input id="communityPostUrl" type="url" placeholder="https://arxiv.org/pdf/..." />
+              </label>
+            </div>
+            <label>
+              Why Did This Technology Arrive? (Problem Solved &amp; Context)
+              <input id="communityPostWhy" type="text" placeholder="Short summary of why researchers/engineers built this technology..." />
+            </label>
+            <label>
+              Full Blog Article
+              <textarea id="communityPostBody" rows="5" required placeholder="Write clear analysis, how it works, key insights, and future impact..."></textarea>
+            </label>
+            <div class="button-row">
+              <button class="mini-btn" type="submit">Publish to Community Blog</button>
+              <button id="cancelNewsWriterBtn" class="mini-btn secondary" type="button">Cancel</button>
+            </div>
+          </form>
+
+          <!-- SPLIT BOOK-READER STYLE NEWS & COMMUNITY DESK -->
+          <div class="news-desk-layout">
+            <aside class="panel news-feed-col">
+              <div class="section-heading">
+                <h3>Latest Wire &amp; Community Stream</h3>
+                <span id="newsFeedCount">0 items</span>
+              </div>
+              <div id="newsFeedList" class="news-feed-list"></div>
+            </aside>
+
+            <article class="panel news-reader-col">
+              <div id="newsReaderEmpty" class="empty-state hidden">
+                <h3>Select a Paper, News Story, or Blog</h3>
+                <p>Choose any item from the stream to read it in distraction-free Book-Reader mode and join the discussion.</p>
+              </div>
+
+              <div id="newsArticleWrap">
+                <div class="news-article-head">
+                  <div class="news-article-badges">
+                    <span id="newsArticleSource" class="book-category">Source</span>
+                    <span id="newsArticleTopic" class="chip">Topic</span>
+                    <span id="newsArticleDate" class="muted-note">Date</span>
+                  </div>
+                  <h2 id="newsArticleTitle">Loading latest research &amp; technology feed...</h2>
+                  <p id="newsArticleMeta" class="muted-note"></p>
+                  <div class="button-row news-article-actions">
+                    <button id="newsOpenBookReaderBtn" class="mini-btn" type="button">Open in 2-Page BookReader</button>
+                    <a id="newsOfficialLink" class="mini-btn secondary" style="display:inline-flex;align-items:center;text-decoration:none;" href="#" target="_blank" rel="noopener">Official Source ↗</a>
+                    <a id="newsScholarLink" class="mini-btn secondary" style="display:inline-flex;align-items:center;text-decoration:none;" href="#" target="_blank" rel="noopener">Google Scholar ↗</a>
+                    <a id="newsWosLink" class="mini-btn secondary" style="display:inline-flex;align-items:center;text-decoration:none;" href="#" target="_blank" rel="noopener">Web of Science ↗</a>
+                  </div>
+                </div>
+
+                <div class="news-reader-sheet">
+                  <div class="news-why-box hidden" id="newsWhyCreatedBox">
+                    <strong>Why This Technology Exists:</strong>
+                    <p id="newsWhyCreatedText"></p>
+                  </div>
+                  <div id="newsArticleBody" class="news-article-body"></div>
+                </div>
+
+                <div class="detail-ai-box">
+                  <div class="section-heading">
+                    <div>
+                      <strong>AI Research &amp; Tech Explainer</strong>
+                      <small id="newsAiBadge" class="muted-note">Instant explanation: Why it arrived, how it works &amp; translation</small>
+                    </div>
+                    <div class="button-row">
+                      <button id="newsAiWhyBtn" class="mini-btn" type="button">Explain Why It Matters</button>
+                      <select id="newsTranslateLang" aria-label="Translate article summary language">
+                        <option value="hi">Hindi (हिन्दी)</option>
+                        <option value="en">English</option>
+                        <option value="sa">Sanskrit (संस्कृतम्)</option>
+                        <option value="es">Spanish</option>
+                        <option value="fr">French</option>
+                      </select>
+                      <button id="newsAiTranslateBtn" class="mini-btn secondary" type="button">Translate</button>
+                    </div>
+                  </div>
+                  <div id="newsAiOutput" class="ai-msg bot">
+                    <p id="newsAiText">Click "Explain Why It Matters" to break down why this paper or technology emerged, or click "Translate".</p>
+                  </div>
+                </div>
+
+                <!-- COMMUNITY DISCUSSION / COMMENTS ON THIS TECH OR PAPER -->
+                <div class="news-comments-box">
+                  <div class="section-heading">
+                    <h3>Community Discussion — Why It Exists &amp; Takeaways</h3>
+                    <span id="newsCommentCount">0 comments</span>
+                  </div>
+                  <form id="newsCommentForm" class="news-comment-form">
+                    <div class="form-row-2">
+                      <label>
+                        Your Name
+                        <input id="newsCommentAuthor" type="text" placeholder="Your name (or Guest Reader)" />
+                      </label>
+                      <label>
+                        Comment Focus
+                        <select id="newsCommentType">
+                          <option value="why_it_exists">Why This Technology Came</option>
+                          <option value="how_it_works">How It Works</option>
+                          <option value="discussion">General Discussion</option>
+                          <option value="critique">Limitation / Critique</option>
+                        </select>
+                      </label>
+                    </div>
+                    <label>
+                      Add Your Comment or Analysis
+                      <textarea id="newsCommentBody" rows="3" required placeholder="Share why this breakthrough happened, real-world use cases, or ask a question..."></textarea>
+                    </label>
+                    <button class="mini-btn" type="submit">Post Community Comment</button>
+                  </form>
+                  <div id="newsCommentList" class="stack-list"></div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
       </main>
 
       <footer class="site-footer">
@@ -984,11 +1190,49 @@
       </form>
     </dialog>
 
+    <!-- RESEARCH APIS & SCHOLAR / WEB OF SCIENCE SETTINGS MODAL -->
+    <dialog id="newsSourcesDialog" class="modal">
+      <form id="wosConfigForm">
+        <div class="section-heading">
+          <h2>Connected Research &amp; News APIs</h2>
+          <button id="closeNewsSourcesBtn" class="mini-btn secondary icon-btn" type="button" aria-label="Close">X</button>
+        </div>
+        <div class="hierarchy-list">
+          <div class="list-item">
+            <strong>OpenAlex Scholarly Graph (Live, Free)</strong>
+            <span>250M+ research works, abstracts, DOIs &amp; citation counts — active without any API key.</span>
+          </div>
+          <div class="list-item">
+            <strong>Crossref Official DOI API &amp; arXiv Preprints (Live, Free)</strong>
+            <span>Latest journal articles + live arXiv cs.AI / cs.LG / quant-ph preprints.</span>
+          </div>
+          <div class="list-item">
+            <strong>Hacker News &amp; DEV Community (Live, Free)</strong>
+            <span>Real-time developer launches, AI engineering blogs &amp; trending discussions.</span>
+          </div>
+          <div class="list-item">
+            <strong>Google Scholar (Direct Search Links)</strong>
+            <span>Google Scholar does not provide an official public API; every article includes a 1-click Google Scholar lookup link.</span>
+          </div>
+        </div>
+        <label>
+          Optional Clarivate Web of Science Starter API Key (Institutional)
+          <input id="wosApiKeyInput" type="password" placeholder="Paste Clarivate X-ApiKey if your university/org has one..." />
+        </label>
+        <div class="button-row">
+          <button class="mini-btn" type="submit">Save &amp; Sync Feeds</button>
+          <button id="clearWosKeyBtn" class="mini-btn secondary" type="button">Clear Key</button>
+        </div>
+        <p class="muted-note">Stored strictly in your browser localStorage and forwarded only when local/proxy API is active.</p>
+      </form>
+    </dialog>
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="config.js?v=16"></script>
-    <script src="parsers.js?v=16"></script>
-    <script src="storage.js?v=16"></script>
-    <script src="ai.js?v=16"></script>
-    <script src="app.js?v=16"></script>
+    <script src="config.js?v=17"></script>
+    <script src="parsers.js?v=17"></script>
+    <script src="storage.js?v=17"></script>
+    <script src="ai.js?v=17"></script>
+    <script src="news.js?v=17"></script>
+    <script src="app.js?v=17"></script>
   </body>
 </html>
