@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sanskarkushwah13.github.io/sansbook/sitemap.xml
