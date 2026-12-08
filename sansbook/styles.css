@@ -2525,6 +2525,249 @@ mark.inline-highlight {
   .featured-cover-card {
     min-height: 205px;
   }
+
+  /* MOBILE PERFORMANCE OPTIMIZATIONS: eliminate GPU blur & heavy shadow jank */
+  .archive-topbar {
+    backdrop-filter: none;
+    background: #0b0d11;
+    box-shadow: none;
+    padding: 8px 12px;
+  }
+
+  .front-cover-showcase {
+    background: var(--panel);
+  }
+
+  .book-card,
+  .rail-card,
+  .panel,
+  .featured-cover-card {
+    box-shadow: none;
+    transition: none;
+  }
+}
+
+/* STUDY PLANNER: CALENDAR, HOUR-WISE TO-DO & VOICE AUDIO MODE */
+.planner-hero {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.planner-hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.planner-hero-top h2 {
+  margin: 2px 0 4px;
+}
+
+.planner-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.planner-voice-box {
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+}
+
+.planner-voice-box select {
+  width: auto;
+}
+
+.is-listening {
+  background: #c9302c !important;
+  color: #ffffff !important;
+}
+
+.planner-layout {
+  display: grid;
+  grid-template-columns: minmax(290px, 360px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.planner-left-col {
+  display: grid;
+  gap: 14px;
+}
+
+.planner-cal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.planner-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.planner-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.planner-day-btn {
+  min-height: 38px;
+  padding: 4px 2px;
+  border-radius: 6px;
+  background: var(--surface-alt);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-size: 0.8rem;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.planner-day-btn.other-month {
+  opacity: 0.4;
+}
+
+.planner-day-btn.today {
+  border-color: var(--accent-2);
+}
+
+.planner-day-btn.selected {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+
+.planner-day-dot {
+  font-size: 0.62rem;
+  line-height: 1;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: rgba(66, 139, 202, 0.22);
+}
+
+.planner-day-btn.selected .planner-day-dot {
+  background: rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+}
+
+.planner-hour-list {
+  display: grid;
+  gap: 6px;
+}
+
+.planner-hour-row {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+}
+
+.planner-hour-row.has-tasks {
+  background: var(--panel);
+  border-left: 3px solid var(--accent-2);
+}
+
+.planner-hour-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--muted);
+  padding-top: 4px;
+}
+
+.planner-hour-slot-empty {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.planner-task-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+}
+
+.planner-task-item + .planner-task-item {
+  margin-top: 6px;
+}
+
+.planner-task-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.planner-task-left input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+
+.planner-task-title {
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.planner-task-item.done .planner-task-title {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.planner-task-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 3px;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+/* NATIVE RENDERING OPTIMIZATION FOR LONG SCROLL LISTS */
+.book-card,
+.section-group,
+.news-feed-card,
+.list-item {
+  content-visibility: auto;
+  contain-intrinsic-size: 260px;
+}
+
+@media (max-width: 960px) {
+  .planner-layout {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 640px) {

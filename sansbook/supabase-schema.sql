@@ -324,3 +324,29 @@ create policy "visitors create guest comments" on community_comments
 create policy "owners or admins delete comments" on community_comments
   for delete to authenticated
   using (user_id = (select auth.uid()) or exists (select 1 from profiles where profiles.id = (select auth.uid()) and profiles.role = 'admin'));
+
+-- Per-User Private Calendar & Hour-Wise Study To-Do Planner
+create table if not exists study_todos (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references profiles(id) on delete cascade,
+  task_date date not null,
+  hour_slot text not null default '09:00',
+  title text not null check (char_length(trim(title)) between 1 and 240),
+  notes text not null default '',
+  book_id text,
+  source text not null default 'manual' check (source in ('manual', 'voice', 'ai')),
+  completed boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists study_todos_user_date_idx on study_todos (user_id, task_date, hour_slot);
+alter table study_todos enable row level security;
+
+create policy "users read own study todos" on study_todos
+  for select to authenticated using (user_id = (select auth.uid()));
+create policy "users insert own study todos" on study_todos
+  for insert to authenticated with check (user_id = (select auth.uid()));
+create policy "users update own study todos" on study_todos
+  for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "users delete own study todos" on study_todos
+  for delete to authenticated using (user_id = (select auth.uid()));

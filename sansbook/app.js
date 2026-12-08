@@ -191,7 +191,15 @@ const DEMO_ACCOUNTS = {
 
 const ROLE_LEVEL = { guest: 0, reader: 1, author: 2, admin: 3 };
 const SUPPORTED_UPLOAD_EXTS = new Set(["pdf", "epub", "pptx", "ppt", "docx", "doc", "txt", "md", "html", "htm", "csv", "json"]);
-const VALID_VIEWS = ["home", "news", "library", "reader", "author", "admin", "login", "legal"];
+const VALID_VIEWS = ["home", "news", "planner", "library", "reader", "author", "admin", "login", "legal"];
+
+function localTodayIso() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
 
 const coverPairs = [
   ["#1f7a5b", "#d89d2b"],
@@ -257,7 +265,14 @@ const state = {
   communityComments: [],
   featuredCovers: [],
   featuredCoverCount: 0,
-  featuredCoverMode: "random"
+  featuredCoverMode: "random",
+  expandedSections: new Set(),
+  plannerTodos: [],
+  plannerDate: localTodayIso(),
+  plannerMonthDate: `${localTodayIso().slice(0, 7)}-01`,
+  plannerFilter: "all",
+  plannerRecognizing: false,
+  plannerRecObj: null
 };
 
 const els = {
@@ -549,7 +564,34 @@ const els = {
   featuredCoverBadge: document.querySelector("#featuredCoverBadge"),
   featuredCoversStage: document.querySelector("#featuredCoversStage"),
   readerStageWrap: document.querySelector("#readerStageWrap"),
-  closeDrawerBtn: document.querySelector("#closeDrawerBtn")
+  closeDrawerBtn: document.querySelector("#closeDrawerBtn"),
+  railPlannerBtn: document.querySelector("#railPlannerBtn"),
+  plannerIdentityNote: document.querySelector("#plannerIdentityNote"),
+  plannerDayProgress: document.querySelector("#plannerDayProgress"),
+  plannerAuthCtaBtn: document.querySelector("#plannerAuthCtaBtn"),
+  plannerQuickDays: document.querySelector("#plannerQuickDays"),
+  plannerTodayBtn: document.querySelector("#plannerTodayBtn"),
+  plannerTomorrowBtn: document.querySelector("#plannerTomorrowBtn"),
+  plannerDayAfterBtn: document.querySelector("#plannerDayAfterBtn"),
+  plannerVoiceLang: document.querySelector("#plannerVoiceLang"),
+  plannerVoiceBtn: document.querySelector("#plannerVoiceBtn"),
+  plannerVoiceStatus: document.querySelector("#plannerVoiceStatus"),
+  plannerVoiceText: document.querySelector("#plannerVoiceText"),
+  plannerParseBtn: document.querySelector("#plannerParseBtn"),
+  plannerClearVoiceBtn: document.querySelector("#plannerClearVoiceBtn"),
+  plannerPrevMonthBtn: document.querySelector("#plannerPrevMonthBtn"),
+  plannerMonthLabel: document.querySelector("#plannerMonthLabel"),
+  plannerNextMonthBtn: document.querySelector("#plannerNextMonthBtn"),
+  plannerCalGrid: document.querySelector("#plannerCalGrid"),
+  plannerAddForm: document.querySelector("#plannerAddForm"),
+  plannerSelectedDateBadge: document.querySelector("#plannerSelectedDateBadge"),
+  plannerTaskDate: document.querySelector("#plannerTaskDate"),
+  plannerTaskHour: document.querySelector("#plannerTaskHour"),
+  plannerTaskTitle: document.querySelector("#plannerTaskTitle"),
+  plannerTaskBook: document.querySelector("#plannerTaskBook"),
+  plannerDayHeading: document.querySelector("#plannerDayHeading"),
+  plannerStatusFilter: document.querySelector("#plannerStatusFilter"),
+  plannerHourSchedule: document.querySelector("#plannerHourSchedule")
 };
 
 const currentUserId = () => state.user?.id || "guest";
@@ -602,17 +644,24 @@ function normalizeChapters(book) {
 function normalizeBook(book) {
   const authorSlug = window.SansBookParser.slugify(book.author_slug || book.author || book.owner_id || "guest");
   const secSlug = window.SansBookParser.slugify(book.category || "general");
+  const chapters = normalizeChapters(book);
+  const tags = Array.isArray(book.tags) ? book.tags : [];
+  const docFormat = book.doc_format || (book.file_type === "application/pdf" ? "pdf" : "text");
   return {
     ...book,
     status: book.status || "pending",
-    tags: Array.isArray(book.tags) ? book.tags : [],
+    tags,
     language: book.language || "",
     license: book.license || "Original Work (Owned)",
-    doc_format: book.doc_format || (book.file_type === "application/pdf" ? "pdf" : "text"),
+    doc_format: docFormat,
     folder_path: book.folder_path || `repository/authors/${authorSlug}/${secSlug}/files`,
-    chapters: normalizeChapters(book),
+    chapters,
     views: Number(book.views || 0),
-    downloads: Number(book.downloads || 0)
+    downloads: Number(book.downloads || 0),
+    _titleLower: String(book.title || "").toLowerCase(),
+    _authorLower: String(book.author || "").toLowerCase(),
+    _searchMeta: `${book.title || ""} ${book.author || ""} ${book.category || ""} ${book.description || ""} ${tags.join(" ")} ${docFormat}`.toLowerCase(),
+    _searchFullText: null
   };
 }
 
@@ -724,6 +773,7 @@ function loadLocalData() {
   state.progress = parseLocalJson(storageKey("progress"), {});
   state.readingGoal = Number(localStorage.getItem(storageKey("readingGoal")) || 5);
   state.currentBookId = localStorage.getItem(storageKey("currentBookId"));
+  state.plannerTodos = parseLocalJson(storageKey("studyTodos"), []);
 }
 
 function saveLocalData() {
@@ -737,6 +787,7 @@ function saveLocalData() {
   localStorage.setItem(storageKey("highlights"), JSON.stringify(state.highlights));
   localStorage.setItem(storageKey("progress"), JSON.stringify(state.progress));
   localStorage.setItem(storageKey("readingGoal"), String(state.readingGoal));
+  localStorage.setItem(storageKey("studyTodos"), JSON.stringify(state.plannerTodos));
   localStorage.setItem("sansbook.readerSize", String(state.readerSize));
   localStorage.setItem("sansbook.readerTheme", state.readerTheme);
   if (state.currentBookId) localStorage.setItem(storageKey("currentBookId"), state.currentBookId);
@@ -790,7 +841,7 @@ async function loadProfile() {
 
 async function loadRemoteData() {
   const isAuthed = Boolean(state.user && state.user.id !== "guest");
-  const [{ data: books }, { data: library }, { data: reports }, { data: bookmarks }, { data: notes }, { data: highlights }, { data: progress }, { data: reviews }] = await Promise.all([
+  const [{ data: books }, { data: library }, { data: reports }, { data: bookmarks }, { data: notes }, { data: highlights }, { data: progress }, { data: reviews }, { data: plannerTodos }] = await Promise.all([
     supabaseClient.from("books").select("*").order("created_at", { ascending: false }),
     isAuthed ? supabaseClient.from("library_items").select("book_id, shelf").eq("user_id", state.user.id) : { data: [] },
     supabaseClient.from("reports").select("*").order("created_at", { ascending: false }),
@@ -798,7 +849,8 @@ async function loadRemoteData() {
     isAuthed ? supabaseClient.from("notes").select("*").eq("user_id", state.user.id) : { data: [] },
     isAuthed ? supabaseClient.from("highlights").select("*").eq("user_id", state.user.id) : { data: [] },
     isAuthed ? supabaseClient.from("reading_progress").select("*").eq("user_id", state.user.id) : { data: [] },
-    supabaseClient.from("reviews").select("*").order("created_at", { ascending: false })
+    supabaseClient.from("reviews").select("*").order("created_at", { ascending: false }),
+    isAuthed ? supabaseClient.from("study_todos").select("*").eq("user_id", state.user.id).order("task_date", { ascending: true }).order("hour_slot", { ascending: true }) : { data: [] }
   ]);
 
   const remoteList = (books?.length ? books : seedBooks).map(normalizeBook);
@@ -817,6 +869,7 @@ async function loadRemoteData() {
     state.notes = notes || [];
     state.highlights = highlights || [];
     state.progress = Object.fromEntries((progress || []).map((item) => [item.book_id, item]));
+    state.plannerTodos = plannerTodos || [];
   } else {
     state.library = parseLocalJson(storageKey("library"), []);
     state.shelves = parseLocalJson(storageKey("shelves"), {});
@@ -824,6 +877,7 @@ async function loadRemoteData() {
     state.notes = parseLocalJson(storageKey("notes"), []);
     state.highlights = parseLocalJson(storageKey("highlights"), []);
     state.progress = parseLocalJson(storageKey("progress"), {});
+    state.plannerTodos = parseLocalJson(storageKey("studyTodos"), []);
   }
 
   state.reports = reports || [];
@@ -978,6 +1032,9 @@ function setView(viewName) {
   if (targetView === "news" && !state.newsItems.length && !state.newsLoading) {
     syncResearchNews({ quiet: true });
   }
+  if (targetView === "planner") {
+    renderPlanner();
+  }
 }
 
 function approvedBooks() {
@@ -1006,13 +1063,18 @@ function filteredBooks() {
     if (!inCategory) return false;
     if (!query) return true;
 
-    const tagStr = (book.tags || []).join(" ");
-    const fullText = normalizeChapters(book).map((c) => `${c.title || ""} ${c.text || ""}`).join(" ");
-    if (scope === "title") return book.title.toLowerCase().includes(query);
-    if (scope === "author") return book.author.toLowerCase().includes(query);
-    if (scope === "text") return fullText.toLowerCase().includes(query);
-    const haystack = `${book.title} ${book.author} ${book.category} ${book.description} ${tagStr} ${book.doc_format || ""} ${fullText}`.toLowerCase();
-    return haystack.includes(query);
+    if (scope === "title") return (book._titleLower ?? String(book.title || "").toLowerCase()).includes(query);
+    if (scope === "author") return (book._authorLower ?? String(book.author || "").toLowerCase()).includes(query);
+
+    if (book._searchFullText === null || book._searchFullText === undefined) {
+      book._searchFullText = (book.chapters || normalizeChapters(book))
+        .map((c) => `${c.title || ""} ${c.text || ""}`)
+        .join(" ")
+        .toLowerCase();
+    }
+    if (scope === "text") return book._searchFullText.includes(query);
+    const meta = book._searchMeta ?? `${book.title} ${book.author} ${book.category} ${book.description}`.toLowerCase();
+    return meta.includes(query) || book._searchFullText.includes(query);
   });
 
   if (sort === "views") list.sort((a, b) => (b.views || 0) - (a.views || 0));
@@ -1260,24 +1322,38 @@ function renderBooks() {
       bySection.get(book.category).push(book);
     });
 
+    const INITIAL_SECTION_CAP = 6;
     let colorIdx = 0;
     [...bySection.entries()].sort((a, b) => a[0].localeCompare(b[0])).forEach(([sectionName, items]) => {
+      const expanded = state.expandedSections.has(sectionName);
+      const visibleItems = expanded || items.length <= INITIAL_SECTION_CAP ? items : items.slice(0, INITIAL_SECTION_CAP);
       const box = document.createElement("section");
       box.className = "collection-group";
       box.innerHTML = `
         <div class="collection-group-head">
           <h3>${SECTION_ICONS[sectionName] || "📖"} ${escapeHtml(sectionName)}</h3>
-          <button class="mini-btn secondary" type="button">View section (${items.length})</button>
+          <div class="row-gap">
+            ${items.length > INITIAL_SECTION_CAP ? `<button class="mini-btn ghost" type="button" data-action="expand-sec">${expanded ? "Show fewer" : `Show all ${items.length}`}</button>` : ""}
+            <button class="mini-btn secondary" type="button" data-action="view-sec">View section (${items.length})</button>
+          </div>
         </div>
         <div class="book-grid"></div>
       `;
-      box.querySelector("button").addEventListener("click", () => {
+      const expandBtn = box.querySelector('[data-action="expand-sec"]');
+      if (expandBtn) {
+        expandBtn.addEventListener("click", () => {
+          if (state.expandedSections.has(sectionName)) state.expandedSections.delete(sectionName);
+          else state.expandedSections.add(sectionName);
+          renderBooks();
+        });
+      }
+      box.querySelector('[data-action="view-sec"]').addEventListener("click", () => {
         els.categoryFilter.value = sectionName;
         renderCategories();
         renderBooks();
       });
       const grid = box.querySelector(".book-grid");
-      items.forEach((book) => grid.append(makeBookCard(book, colorIdx++, "browse")));
+      visibleItems.forEach((book) => grid.append(makeBookCard(book, colorIdx++, "browse")));
       els.sectionCollections.append(box);
     });
   } else {
@@ -1718,6 +1794,7 @@ function renderAll() {
   renderLegal();
   renderStats();
   renderNews();
+  renderPlanner();
 }
 
 async function addToLibrary(bookId, shelf = "want") {
@@ -3500,7 +3577,11 @@ function bindEvents() {
   els.tourBrowseBtn.addEventListener("click", () => { els.tourDialog.close(); setView("home"); });
   els.tourUploadBtn.addEventListener("click", () => { els.tourDialog.close(); setView("author"); });
 
-  els.searchInput.addEventListener("input", renderBooks);
+  let searchDebounceTimer = null;
+  els.searchInput.addEventListener("input", () => {
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(renderBooks, 160);
+  });
   els.searchScope?.addEventListener("change", renderBooks);
   els.categoryFilter.addEventListener("change", () => { renderCategories(); renderBooks(); });
   els.sortFilter.addEventListener("change", renderBooks);
@@ -3712,6 +3793,7 @@ function bindEvents() {
   els.detailAiTranslateBtn?.addEventListener("click", runDetailBookTranslate);
 
   bindNewsEvents();
+  bindPlannerEvents();
 
   els.closeAiConfigBtn?.addEventListener("click", () => els.aiConfigDialog?.close());
   els.aiProviderSelect?.addEventListener("change", syncAiConfigFieldVisibility);
@@ -3925,8 +4007,27 @@ function renderNews() {
   renderNewsArticle(activeItem);
 }
 
-async function syncResearchNews({ quiet = false } = {}) {
+async function syncResearchNews({ quiet = false, force = false } = {}) {
   if (!window.SansBookNews || state.newsLoading) return;
+  const cacheKey = `sansbook.newsCache.${state.newsTopic || "all"}.${state.newsQuery || ""}`;
+  if (!force) {
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
+      if (cached && Date.now() - Number(cached.ts || 0) < 5 * 60 * 1000 && Array.isArray(cached.items)) {
+        state.newsItems = cached.items;
+        state.newsStatuses = cached.statuses || [];
+        state.newsLastSynced = cached.syncedAt || "cached";
+        if (els.newsSyncStatus) {
+          els.newsSyncStatus.textContent = `Loaded ${state.newsItems.length} cached research items (${state.newsLastSynced})`;
+        }
+        renderNews();
+        return;
+      }
+    } catch {
+      // ignore sessionStorage parse failures
+    }
+  }
+
   state.newsLoading = true;
   if (els.newsRefreshBtn) els.newsRefreshBtn.disabled = true;
   if (els.newsSyncStatus) els.newsSyncStatus.textContent = "Syncing OpenAlex, Crossref, arXiv, Hacker News & DEV.to...";
@@ -3941,6 +4042,16 @@ async function syncResearchNews({ quiet = false } = {}) {
     state.newsItems = res.items || [];
     state.newsStatuses = res.statuses || [];
     state.newsLastSynced = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    try {
+      sessionStorage.setItem(cacheKey, JSON.stringify({
+        ts: Date.now(),
+        syncedAt: state.newsLastSynced,
+        items: state.newsItems,
+        statuses: state.newsStatuses
+      }));
+    } catch {
+      // ignore storage quota errors
+    }
     if (els.newsSyncStatus) {
       els.newsSyncStatus.textContent = `Synced ${state.newsItems.length} live items at ${state.newsLastSynced}`;
     }
@@ -4164,7 +4275,7 @@ function bindNewsEvents() {
     renderFeaturedCovers(true);
   });
 
-  els.newsRefreshBtn?.addEventListener("click", () => syncResearchNews({ quiet: false }));
+  els.newsRefreshBtn?.addEventListener("click", () => syncResearchNews({ quiet: false, force: true }));
   els.newsAutoSyncToggle?.addEventListener("change", updateNewsAutoSyncTimer);
 
   els.newsWriteToggleBtn?.addEventListener("click", () => {
@@ -4230,6 +4341,490 @@ function bindNewsEvents() {
   });
 }
 
+/* ======================== PRIVATE STUDY PLANNER (CALENDAR + HOUR-WISE + VOICE + AI) ======================== */
+
+function offsetIso(baseIso, deltaDays) {
+  const [y, m, d] = String(baseIso || localTodayIso()).split("-").map(Number);
+  const dt = new Date(y, (m || 1) - 1, (d || 1) + Number(deltaDays || 0));
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+}
+
+function formatHourLabel(hhmm) {
+  const hour = Number(String(hhmm || "09:00").split(":")[0]);
+  if (hour === 0) return "12:00 AM";
+  if (hour === 12) return "12:00 PM";
+  return hour > 12 ? `${String(hour - 12).padStart(2, "0")}:00 PM` : `${String(hour).padStart(2, "0")}:00 AM`;
+}
+
+function formatHumanPlannerDate(iso) {
+  const today = localTodayIso();
+  const tomorrow = offsetIso(today, 1);
+  const dayAfter = offsetIso(today, 2);
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  const shortStr = dt.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  if (iso === today) return `Today · ${shortStr}`;
+  if (iso === tomorrow) return `Tomorrow (Kal) · ${shortStr}`;
+  if (iso === dayAfter) return `Day After (Parson) · ${shortStr}`;
+  return shortStr;
+}
+
+function populatePlannerSelects() {
+  if (els.plannerTaskHour && !els.plannerTaskHour.options.length) {
+    for (let h = 6; h <= 23; h += 1) {
+      const slot = `${String(h).padStart(2, "0")}:00`;
+      const opt = document.createElement("option");
+      opt.value = slot;
+      opt.textContent = formatHourLabel(slot);
+      if (slot === "09:00") opt.selected = true;
+      els.plannerTaskHour.append(opt);
+    }
+  }
+  if (els.plannerTaskBook) {
+    const prev = els.plannerTaskBook.value;
+    els.plannerTaskBook.innerHTML = `<option value="">Any / Custom Topic</option>`;
+    approvedBooks()
+      .slice()
+      .sort((a, b) => a.title.localeCompare(b.title))
+      .forEach((book) => {
+        const opt = document.createElement("option");
+        opt.value = book.id;
+        opt.textContent = book.title;
+        els.plannerTaskBook.append(opt);
+      });
+    if (prev) els.plannerTaskBook.value = prev;
+  }
+}
+
+function setPlannerDate(isoDate) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(isoDate || ""))) return;
+  state.plannerDate = isoDate;
+  state.plannerMonthDate = `${isoDate.slice(0, 7)}-01`;
+  renderPlanner();
+}
+
+function renderPlanner() {
+  if (!els.plannerHourSchedule || !els.plannerCalGrid) return;
+  populatePlannerSelects();
+
+  const today = localTodayIso();
+  const tomorrow = offsetIso(today, 1);
+  const dayAfter = offsetIso(today, 2);
+
+  if (els.plannerTaskDate && els.plannerTaskDate.value !== state.plannerDate) {
+    els.plannerTaskDate.value = state.plannerDate;
+  }
+  if (els.plannerSelectedDateBadge) {
+    els.plannerSelectedDateBadge.textContent = state.plannerDate;
+  }
+  if (els.plannerDayHeading) {
+    els.plannerDayHeading.textContent = formatHumanPlannerDate(state.plannerDate);
+  }
+
+  els.plannerTodayBtn?.classList.toggle("active", state.plannerDate === today);
+  els.plannerTomorrowBtn?.classList.toggle("active", state.plannerDate === tomorrow);
+  els.plannerDayAfterBtn?.classList.toggle("active", state.plannerDate === dayAfter);
+
+  const accountCode = state.profile?.account_code || (isGuest() ? "SB-GUEST" : makeAccountCode(state.user?.id));
+  if (els.plannerIdentityNote) {
+    if (isGuest()) {
+      els.plannerIdentityNote.textContent = "Guest Local Mode · Saved only in this browser. Sign in to sync privately across devices.";
+    } else {
+      const label = state.profile?.display_name || state.user?.email || "User";
+      els.plannerIdentityNote.textContent = `Private to YOUR ID (${label} · ${accountCode}) · Only visible to you`;
+    }
+  }
+  if (els.plannerAuthCtaBtn) {
+    els.plannerAuthCtaBtn.textContent = isGuest() ? "Sign In to Sync Privately" : `ID: ${accountCode}`;
+  }
+
+  const dayTodos = state.plannerTodos.filter((t) => t.task_date === state.plannerDate);
+  const doneCount = dayTodos.filter((t) => t.completed).length;
+  if (els.plannerDayProgress) {
+    els.plannerDayProgress.textContent = `${doneCount}/${dayTodos.length} done on ${state.plannerDate}`;
+  }
+
+  renderPlannerCalendar();
+  renderPlannerHourlySchedule();
+}
+
+function renderPlannerCalendar() {
+  const [yr, mo] = (state.plannerMonthDate || `${localTodayIso().slice(0, 7)}-01`).split("-").map(Number);
+  const firstOfMonth = new Date(yr, (mo || 1) - 1, 1);
+  if (els.plannerMonthLabel) {
+    els.plannerMonthLabel.textContent = firstOfMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  }
+
+  const countByDate = new Map();
+  state.plannerTodos.forEach((todo) => {
+    const entry = countByDate.get(todo.task_date) || { total: 0, pending: 0 };
+    entry.total += 1;
+    if (!todo.completed) entry.pending += 1;
+    countByDate.set(todo.task_date, entry);
+  });
+
+  const startOffset = firstOfMonth.getDay();
+  const gridStart = new Date(yr, (mo || 1) - 1, 1 - startOffset);
+  const today = localTodayIso();
+
+  els.plannerCalGrid.innerHTML = "";
+  for (let i = 0; i < 42; i += 1) {
+    const cellDate = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
+    const cellIso = `${cellDate.getFullYear()}-${String(cellDate.getMonth() + 1).padStart(2, "0")}-${String(cellDate.getDate()).padStart(2, "0")}`;
+    const isCurrentMonth = cellDate.getMonth() === firstOfMonth.getMonth();
+    const counts = countByDate.get(cellIso);
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "planner-day-btn";
+    if (!isCurrentMonth) btn.classList.add("other-month");
+    if (cellIso === today) btn.classList.add("today");
+    if (cellIso === state.plannerDate) btn.classList.add("selected");
+    btn.innerHTML = `
+      <span>${cellDate.getDate()}</span>
+      ${counts ? `<span class="planner-day-dot" title="${counts.total} task(s)">${counts.pending || "✓"}</span>` : ""}
+    `;
+    btn.addEventListener("click", () => setPlannerDate(cellIso));
+    els.plannerCalGrid.append(btn);
+  }
+}
+
+function renderPlannerHourlySchedule() {
+  const filterMode = state.plannerFilter || "all";
+  const todosForDay = state.plannerTodos.filter((t) => {
+    if (t.task_date !== state.plannerDate) return false;
+    if (filterMode === "pending") return !t.completed;
+    if (filterMode === "done") return Boolean(t.completed);
+    return true;
+  });
+
+  const byHour = new Map();
+  todosForDay.forEach((t) => {
+    const slot = String(t.hour_slot || "09:00").slice(0, 5);
+    if (!byHour.has(slot)) byHour.set(slot, []);
+    byHour.get(slot).push(t);
+  });
+
+  els.plannerHourSchedule.innerHTML = "";
+  const slots = new Set([...byHour.keys()]);
+  if (filterMode === "all") {
+    for (let h = 6; h <= 23; h += 1) {
+      slots.add(`${String(h).padStart(2, "0")}:00`);
+    }
+  }
+
+  const orderedSlots = [...slots].sort((a, b) => a.localeCompare(b));
+  if (!orderedSlots.length) {
+    els.plannerHourSchedule.innerHTML = `<div class="empty-state">No ${escapeHtml(filterMode)} tasks on ${escapeHtml(state.plannerDate)}. Switch filter to All Hours or add a plan above.</div>`;
+    return;
+  }
+
+  orderedSlots.forEach((slot) => {
+    const tasks = byHour.get(slot) || [];
+    const row = document.createElement("div");
+    row.className = `planner-hour-row${tasks.length ? " has-tasks" : ""}`;
+
+    const labelEl = document.createElement("div");
+    labelEl.className = "planner-hour-label";
+    labelEl.textContent = formatHourLabel(slot);
+
+    const contentEl = document.createElement("div");
+    if (!tasks.length) {
+      const addQuick = document.createElement("button");
+      addQuick.type = "button";
+      addQuick.className = "planner-hour-slot-empty";
+      addQuick.textContent = `+ Schedule study task at ${formatHourLabel(slot)}`;
+      addQuick.addEventListener("click", () => {
+        if (els.plannerTaskHour) els.plannerTaskHour.value = slot;
+        els.plannerTaskTitle?.focus();
+      });
+      contentEl.append(addQuick);
+    } else {
+      tasks.forEach((todo) => {
+        const linkedBook = todo.book_id ? state.books.find((b) => b.id === todo.book_id) : null;
+        const item = document.createElement("div");
+        item.className = `planner-task-item${todo.completed ? " done" : ""}`;
+
+        const left = document.createElement("div");
+        left.className = "planner-task-left";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = Boolean(todo.completed);
+        checkbox.ariaLabel = `Mark ${todo.title} completed`;
+        checkbox.addEventListener("change", () => togglePlannerTodoDone(todo.id));
+
+        const textWrap = document.createElement("div");
+        const titleEl = document.createElement("div");
+        titleEl.className = "planner-task-title";
+        titleEl.textContent = todo.title;
+
+        const metaEl = document.createElement("div");
+        metaEl.className = "planner-task-meta";
+        const badgeText = todo.source === "ai" ? "AI Plan" : (todo.source === "voice" ? "Voice Note" : "Manual");
+        metaEl.innerHTML = `<span class="badge accent">${escapeHtml(badgeText)}</span>` +
+          (linkedBook ? ` · <span>📖 ${escapeHtml(linkedBook.title)}</span>` : "");
+        textWrap.append(titleEl, metaEl);
+        left.append(checkbox, textWrap);
+
+        const actions = document.createElement("div");
+        actions.className = "row-gap";
+        if (linkedBook) {
+          const openBtn = document.createElement("button");
+          openBtn.type = "button";
+          openBtn.className = "mini-btn secondary";
+          openBtn.textContent = "Read →";
+          openBtn.addEventListener("click", () => openReader(linkedBook.id));
+          actions.append(openBtn);
+        }
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "mini-btn ghost";
+        delBtn.textContent = "✕";
+        delBtn.title = "Delete task";
+        delBtn.addEventListener("click", () => deletePlannerTodo(todo.id));
+        actions.append(delBtn);
+
+        item.append(left, actions);
+        contentEl.append(item);
+      });
+    }
+
+    row.append(labelEl, contentEl);
+    els.plannerHourSchedule.append(row);
+  });
+}
+
+async function savePlannerTodosBatch(newEntries) {
+  if (!Array.isArray(newEntries) || !newEntries.length) return;
+  const userId = currentUserId();
+  const rows = newEntries.map((entry) => ({
+    id: entry.id || crypto.randomUUID(),
+    user_id: userId,
+    task_date: entry.task_date || state.plannerDate || localTodayIso(),
+    hour_slot: entry.hour_slot || "09:00",
+    title: String(entry.title || "").trim().slice(0, 180),
+    notes: String(entry.notes || "").trim(),
+    book_id: entry.book_id || null,
+    source: entry.source || "manual",
+    completed: Boolean(entry.completed),
+    created_at: new Date().toISOString()
+  })).filter((r) => r.title);
+
+  if (!rows.length) return;
+
+  if (supabaseClient && !isGuest()) {
+    const dbRows = rows.map(({ id, user_id, task_date, hour_slot, title, notes, book_id, source, completed }) => ({
+      id, user_id, task_date, hour_slot, title, notes, book_id, source, completed
+    }));
+    const { data, error } = await supabaseClient.from("study_todos").insert(dbRows).select("*");
+    if (error) {
+      toast(`Could not save task: ${error.message}`);
+      return;
+    }
+    state.plannerTodos.push(...(data || rows));
+  } else {
+    state.plannerTodos.push(...rows);
+    saveLocalData();
+  }
+}
+
+async function togglePlannerTodoDone(todoId) {
+  const todo = state.plannerTodos.find((t) => t.id === todoId);
+  if (!todo) return;
+  todo.completed = !todo.completed;
+  renderPlanner();
+
+  if (supabaseClient && !isGuest()) {
+    const { error } = await supabaseClient
+      .from("study_todos")
+      .update({ completed: todo.completed })
+      .eq("id", todoId)
+      .eq("user_id", state.user.id);
+    if (error) toast(`Sync error: ${error.message}`);
+  } else {
+    saveLocalData();
+  }
+}
+
+async function deletePlannerTodo(todoId) {
+  state.plannerTodos = state.plannerTodos.filter((t) => t.id !== todoId);
+  renderPlanner();
+
+  if (supabaseClient && !isGuest()) {
+    const { error } = await supabaseClient
+      .from("study_todos")
+      .delete()
+      .eq("id", todoId)
+      .eq("user_id", state.user.id);
+    if (error) toast(`Delete error: ${error.message}`);
+  } else {
+    saveLocalData();
+  }
+}
+
+function handlePlannerVoiceToggle() {
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    if (els.plannerVoiceStatus) {
+      els.plannerVoiceStatus.textContent = "Browser mic dictation unavailable here — type or paste your plan below and click Convert!";
+    }
+    toast("Type your plan or use Chrome/Android mic for Audio Mode");
+    return;
+  }
+
+  if (state.plannerRecognizing && state.plannerRecObj) {
+    state.plannerRecObj.stop();
+    return;
+  }
+
+  const rec = new SpeechRec();
+  rec.lang = els.plannerVoiceLang?.value || "en-IN";
+  rec.continuous = true;
+  rec.interimResults = true;
+  const baseText = (els.plannerVoiceText?.value || "").trim();
+
+  rec.onstart = () => {
+    state.plannerRecognizing = true;
+    if (els.plannerVoiceBtn) {
+      els.plannerVoiceBtn.textContent = "⏹ Stop Speaking";
+      els.plannerVoiceBtn.classList.add("primary");
+    }
+    if (els.plannerVoiceStatus) {
+      els.plannerVoiceStatus.textContent = "Listening... speak your Aaj / Kal / Parson hour-wise plan";
+    }
+  };
+
+  rec.onresult = (event) => {
+    let spoken = "";
+    for (let i = 0; i < event.results.length; i += 1) {
+      spoken += `${event.results[i][0].transcript} `;
+    }
+    if (els.plannerVoiceText) {
+      els.plannerVoiceText.value = baseText ? `${baseText}, ${spoken.trim()}` : spoken.trim();
+    }
+  };
+
+  rec.onerror = (event) => {
+    if (els.plannerVoiceStatus) {
+      els.plannerVoiceStatus.textContent = `Mic status: ${event.error || "stopped"} — you can also type your plan below`;
+    }
+  };
+
+  rec.onend = () => {
+    state.plannerRecognizing = false;
+    state.plannerRecObj = null;
+    if (els.plannerVoiceBtn) {
+      els.plannerVoiceBtn.textContent = "🎤 Start Speaking";
+      els.plannerVoiceBtn.classList.remove("primary");
+    }
+    if (els.plannerVoiceStatus && els.plannerVoiceStatus.textContent.startsWith("Listening")) {
+      els.plannerVoiceStatus.textContent = "Recording captured! Click 'Convert to Calendar & Hourly Schedule'.";
+    }
+  };
+
+  state.plannerRecObj = rec;
+  rec.start();
+}
+
+async function handlePlannerParseAndSave() {
+  const transcript = (els.plannerVoiceText?.value || "").trim();
+  if (!transcript) {
+    toast("Speak or type your study plan first");
+    return;
+  }
+
+  if (els.plannerParseBtn) {
+    els.plannerParseBtn.disabled = true;
+    els.plannerParseBtn.textContent = "Converting...";
+  }
+
+  try {
+    const res = await window.SansBookAI.parseStudyPlan({
+      transcript,
+      baseDate: state.plannerDate || localTodayIso(),
+      books: approvedBooks(),
+      supabaseClient,
+      isGuest: isGuest()
+    });
+    const tasks = res?.tasks || [];
+    if (!tasks.length) {
+      toast("Could not extract tasks — try adding time or topic");
+      return;
+    }
+
+    const sourceTag = res.provider === "local" ? "voice" : "ai";
+    await savePlannerTodosBatch(tasks.map((t) => ({ ...t, source: sourceTag })));
+
+    const firstDate = tasks[0].task_date || state.plannerDate;
+    state.plannerDate = firstDate;
+    state.plannerMonthDate = `${firstDate.slice(0, 7)}-01`;
+    if (els.plannerVoiceText) els.plannerVoiceText.value = "";
+    renderPlanner();
+    toast(`Added ${tasks.length} study task${tasks.length > 1 ? "s" : ""} (${res.provider === "local" ? "Smart Parser" : res.provider})`);
+  } catch (err) {
+    toast(`Plan error: ${err.message || "Could not parse"}`);
+  } finally {
+    if (els.plannerParseBtn) {
+      els.plannerParseBtn.disabled = false;
+      els.plannerParseBtn.textContent = "Convert to Calendar & Hourly Schedule →";
+    }
+  }
+}
+
+function bindPlannerEvents() {
+  els.railPlannerBtn?.addEventListener("click", () => setView("planner"));
+  els.plannerAuthCtaBtn?.addEventListener("click", () => {
+    if (isGuest()) setView("login");
+  });
+
+  els.plannerTodayBtn?.addEventListener("click", () => setPlannerDate(localTodayIso()));
+  els.plannerTomorrowBtn?.addEventListener("click", () => setPlannerDate(offsetIso(localTodayIso(), 1)));
+  els.plannerDayAfterBtn?.addEventListener("click", () => setPlannerDate(offsetIso(localTodayIso(), 2)));
+
+  els.plannerPrevMonthBtn?.addEventListener("click", () => {
+    const [yr, mo] = state.plannerMonthDate.split("-").map(Number);
+    const prev = new Date(yr, mo - 2, 1);
+    state.plannerMonthDate = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}-01`;
+    renderPlannerCalendar();
+  });
+
+  els.plannerNextMonthBtn?.addEventListener("click", () => {
+    const [yr, mo] = state.plannerMonthDate.split("-").map(Number);
+    const next = new Date(yr, mo, 1);
+    state.plannerMonthDate = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-01`;
+    renderPlannerCalendar();
+  });
+
+  els.plannerStatusFilter?.addEventListener("change", () => {
+    state.plannerFilter = els.plannerStatusFilter.value || "all";
+    renderPlannerHourlySchedule();
+  });
+
+  els.plannerTaskDate?.addEventListener("change", () => {
+    if (els.plannerTaskDate.value) setPlannerDate(els.plannerTaskDate.value);
+  });
+
+  els.plannerAddForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const title = els.plannerTaskTitle?.value.trim() || "";
+    if (!title) return;
+    const taskDate = els.plannerTaskDate?.value || state.plannerDate || localTodayIso();
+    const hourSlot = els.plannerTaskHour?.value || "09:00";
+    const bookId = els.plannerTaskBook?.value || null;
+    await savePlannerTodosBatch([{ task_date: taskDate, hour_slot: hourSlot, title, book_id: bookId, source: "manual" }]);
+    if (els.plannerTaskTitle) els.plannerTaskTitle.value = "";
+    setPlannerDate(taskDate);
+    toast(`Scheduled "${title}" at ${formatHourLabel(hourSlot)}`);
+  });
+
+  els.plannerVoiceBtn?.addEventListener("click", handlePlannerVoiceToggle);
+  els.plannerParseBtn?.addEventListener("click", handlePlannerParseAndSave);
+  els.plannerClearVoiceBtn?.addEventListener("click", () => {
+    if (els.plannerVoiceText) els.plannerVoiceText.value = "";
+    if (els.plannerVoiceStatus) els.plannerVoiceStatus.textContent = "Ready · Supports Hinglish, Hindi & English";
+  });
+}
+
 async function init() {
   renderSectionInputs();
   setAuthTab("email_otp");
@@ -4254,7 +4849,15 @@ async function init() {
     setView(isAdmin() ? "admin" : "home");
   }
   updateNewsAutoSyncTimer();
-  syncResearchNews({ quiet: true });
+  if (initial === "news") {
+    syncResearchNews({ quiet: true });
+  } else {
+    setTimeout(() => {
+      if (!state.newsItems.length && !state.newsLoading) {
+        syncResearchNews({ quiet: true });
+      }
+    }, 4500);
+  }
 }
 
 init();

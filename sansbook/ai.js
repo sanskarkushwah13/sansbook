@@ -453,6 +453,161 @@
     return fallback;
   }
 
+  function addDaysIso(baseIso, days) {
+    const base = baseIso ? new Date(`${baseIso}T12:00:00`) : new Date();
+    if (Number.isNaN(base.getTime())) return new Date().toISOString().slice(0, 10);
+    base.setDate(base.getDate() + days);
+    return base.toISOString().slice(0, 10);
+  }
+
+  function normalizeHourSlot(rawHour, mer = "", hintText = "") {
+    let h = Number(rawHour);
+    if (!Number.isFinite(h) || h < 0 || h > 23) return "09:00";
+    const lowerMer = String(mer || "").toLowerCase();
+    const lowerHint = String(hintText || "").toLowerCase();
+    if (lowerMer === "pm" && h < 12) h += 12;
+    else if (lowerMer === "am" && h === 12) h = 0;
+    else if (!lowerMer || lowerMer === "baje") {
+      if (/(shaam|evening|afternoon|dopahar)/.test(lowerHint) && h >= 1 && h <= 8) h += 12;
+      else if (/(raat|night)/.test(lowerHint) && h >= 6 && h <= 11) h += 12;
+    }
+    return `${String(Math.min(23, Math.max(0, h))).padStart(2, "0")}:00`;
+  }
+
+  function matchBookFromTitle(title, books = []) {
+    const clean = String(title || "").toLowerCase();
+    if (!clean || !Array.isArray(books) || !books.length) return null;
+    return books.find((b) => {
+      const bTitle = String(b.title || "").toLowerCase();
+      if (!bTitle) return false;
+      const shortTitle = bTitle.split(":")[0].trim();
+      return clean.includes(shortTitle) || (shortTitle.length >= 6 && bTitle.includes(clean.slice(0, 16)));
+    }) || null;
+  }
+
+  function localParseStudyPlan(transcript, baseDateIso = new Date().toISOString().slice(0, 10), books = []) {
+    const raw = String(transcript || "").trim();
+    if (!raw) return [];
+
+    // Split on newlines, punctuation, or natural connectors before date/time phrases
+    const normalized = raw
+      .replace(/\s+(?=(?:today|tomorrow|day after tomorrow|aaj|kal|parson|parso)\b)/gi, "\n")
+      .replace(/\s+(?:and then|then|aur|fir|phir|uske baad)\s+/gi, "\n");
+    const chunks = normalized
+      .split(/[\n;|]+|,\s*(?=(?:aaj|kal|parson|parso|today|tomorrow|\d{1,2}\s*(?:am|pm|baje|:00)|subah|shaam|raat|morning|evening|night))/i)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 2);
+
+    let rollingDate = baseDateIso;
+    let rollingHour = 9;
+    const tasks = [];
+
+    chunks.forEach((chunk) => {
+      const lower = chunk.toLowerCase();
+      if (/\b(day after tomorrow|parson|parso)\b/.test(lower)) {
+        rollingDate = addDaysIso(baseDateIso, 2);
+      } else if (/\b(tomorrow|kal)\b/.test(lower)) {
+        rollingDate = addDaysIso(baseDateIso, 1);
+      } else if (/\b(today|aaj)\b/.test(lower)) {
+        rollingDate = addDaysIso(baseDateIso, 0);
+      } else {
+        const isoMatch = lower.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+        if (isoMatch) rollingDate = isoMatch[1];
+      }
+
+      let hourSlot = "";
+      const timeMatch = lower.match(/(?:\bat\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|baje)\b/);
+      if (timeMatch) {
+        hourSlot = normalizeHourSlot(timeMatch[1], timeMatch[3], lower);
+        rollingHour = Math.min(22, Number(hourSlot.slice(0, 2)) + 1);
+      } else if (/\b(subah|morning)\b/.test(lower)) {
+        hourSlot = "08:00";
+        rollingHour = 9;
+      } else if (/\b(dopahar|afternoon)\b/.test(lower)) {
+        hourSlot = "14:00";
+        rollingHour = 15;
+      } else if (/\b(shaam|evening)\b/.test(lower)) {
+        hourSlot = "18:00";
+        rollingHour = 19;
+      } else if (/\b(raat|night)\b/.test(lower)) {
+        hourSlot = "21:00";
+        rollingHour = 22;
+      } else {
+        hourSlot = `${String(Math.min(23, rollingHour)).padStart(2, "0")}:00`;
+        rollingHour = Math.min(23, rollingHour + 1);
+      }
+
+      let title = chunk
+        .replace(/\b(day after tomorrow|tomorrow|today|aaj|kal|parson|parso|subah|morning|dopahar|afternoon|shaam|evening|raat|night)\b/gi, " ")
+        .replace(/(?:\bat\s+)?\b\d{1,2}(?::\d{2})?\s*(?:am|pm|baje)\b/gi, " ")
+        .replace(/\b(20\d{2}-\d{2}-\d{2})\b/g, " ")
+        .replace(/\b(mujhe|mujhko|karna hai|padhna hai|likhna hai|padhni hai|dekhna hai|i have to|i want to|need to|study plan)\b/gi, " ")
+        .replace(/^[\s,.:-]+|[\s,.:-]+$/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      if (!title) title = chunk.slice(0, 120);
+      title = title.charAt(0).toUpperCase() + title.slice(1);
+      const matched = matchBookFromTitle(title, books);
+      tasks.push({
+        task_date: rollingDate,
+        hour_slot: hourSlot,
+        title: title.slice(0, 220),
+        book_id: matched ? matched.id : null,
+        notes: matched ? `Linked book: ${matched.title}` : ""
+      });
+    });
+
+    return tasks;
+  }
+
+  async function parseStudyPlan({ transcript, baseDate = new Date().toISOString().slice(0, 10), books = [], supabaseClient = null, isGuest = true }) {
+    const cfg = getConfig();
+    const fallbackTasks = localParseStudyPlan(transcript, baseDate, books);
+    if (cfg.provider !== "builtin") {
+      try {
+        const sampleTitles = books.slice(0, 25).map((b) => b.title).join("; ");
+        const llm = await callLLM({
+          prompt: `Today's date is ${baseDate} (tomorrow=${addDaysIso(baseDate, 1)}, day_after=${addDaysIso(baseDate, 2)}). Convert this spoken/written study or to-do note into a JSON array of objects with keys "task_date" (YYYY-MM-DD), "hour_slot" (HH:00 24h), and "title" (concise task).\nUser input: "${transcript}"`,
+          systemPrompt: `You extract structured calendar and hourly study tasks. Book catalog titles for reference: ${sampleTitles}. Return strictly a valid JSON array only.`,
+          context: transcript,
+          supabaseClient,
+          isGuest
+        });
+        if (llm?.reply) {
+          const match = llm.reply.match(/\[[\s\S]*\]/);
+          if (match) {
+            const parsed = JSON.parse(match[0]);
+            if (Array.isArray(parsed) && parsed.length) {
+              const cleaned = parsed
+                .filter((t) => t && t.title)
+                .map((t) => {
+                  const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(String(t.task_date || "")) ? t.task_date : baseDate;
+                  const hourMatch = String(t.hour_slot || "09:00").match(/^(\d{1,2})/);
+                  const hh = hourMatch ? `${String(Math.min(23, Math.max(0, Number(hourMatch[1])))).padStart(2, "0")}:00` : "09:00";
+                  const cleanTitle = String(t.title).trim().slice(0, 220);
+                  const matched = matchBookFromTitle(cleanTitle, books);
+                  return {
+                    task_date: dateOk,
+                    hour_slot: hh,
+                    title: cleanTitle,
+                    book_id: matched ? matched.id : null,
+                    notes: matched ? `Linked book: ${matched.title}` : ""
+                  };
+                });
+              if (cleaned.length) {
+                return { tasks: cleaned, provider: llm.provider || "LLM Planner" };
+              }
+            }
+          }
+        }
+      } catch {
+        // Fallback to Built-In parser cleanly
+      }
+    }
+    return { tasks: fallbackTasks, provider: "Built-In Smart Planner" };
+  }
+
   global.SansBookAI = {
     LANGUAGE_NAMES,
     getConfig,
@@ -461,6 +616,8 @@
     translateText,
     askLibrarian,
     autoFillMetadata,
-    localBookTask
+    localBookTask,
+    localParseStudyPlan,
+    parseStudyPlan
   };
 })(window);
