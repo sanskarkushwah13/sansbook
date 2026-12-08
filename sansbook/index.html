@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SansBook Archive — Universal Digital Library</title>
-    <link rel="icon" type="image/svg+xml" href="logo.svg?v=18" />
-    <link rel="stylesheet" href="styles.css?v=18" />
+    <title>SBooks — Universal Digital Library</title>
+    <link rel="icon" type="image/svg+xml" href="logo.svg?v=19" />
+    <link rel="stylesheet" href="styles.css?v=19" />
   </head>
   <body>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -14,7 +14,7 @@
       <!-- AESTHETIC RESPONSIVE NAVIGATION BAR -->
       <header class="archive-topbar">
         <div class="nav-left">
-          <a class="brand" href="#home" aria-label="SansBook Archive home">
+          <a class="brand" href="#home" aria-label="SBooks home">
             <span class="book-logo-mark" aria-hidden="true">
               <svg viewBox="0 0 48 48" width="32" height="32" fill="none">
                 <rect x="4" y="3" width="40" height="42" rx="8" fill="#090a0d" stroke="#343c46" stroke-width="1.6"/>
@@ -26,7 +26,7 @@
               </svg>
             </span>
             <span class="brand-text">
-              <strong>SansBook Archive</strong>
+              <strong>SBooks</strong>
               <small id="backendStatus">Connecting...</small>
             </span>
           </a>
@@ -72,9 +72,9 @@
                       <path d="M29 9v7.5l2.5-2 2.5 2V9z" fill="#38a39d"/>
                     </svg>
                   </span>
-                  <span class="eyebrow">Universal Open-Access Digital Archive</span>
+                  <span class="eyebrow">Universal Open-Access Digital Library</span>
                 </div>
-                <h1>SansBook Digital Library &amp; BookReader</h1>
+                <h1>SBooks Digital Library &amp; BookReader</h1>
                 <p class="hero-lead">Read curated open-access books in Python, Machine Learning, Deep Learning, Quantum Computing &amp; Classic Literature — with 2-Page Spread reading, AI Summaries, Multi-Language Translation, and Live Academic Research News.</p>
                 <div class="hero-cta-row">
                   <button id="shuffleCoversBtn" class="mini-btn" type="button">Shuffle 1–5 Front Covers</button>
@@ -147,7 +147,7 @@
                     </svg>
                   </span>
                   <div>
-                    <strong>SansBook</strong>
+                    <strong>SBooks</strong>
                     <small>Open Library &amp; Reader</small>
                   </div>
                 </div>
@@ -263,44 +263,66 @@
           <div id="emptyLibrary" class="empty-state">
             <h3>Your shelf is empty</h3>
             <p>Save any book from Home and track your reading progress here.</p>
-            <button class="mini-btn secondary" data-go="home" type="button">Browse Archive</button>
+            <button class="mini-btn secondary" data-go="home" type="button">Browse Library</button>
           </div>
         </section>
 
-        <!-- ARCHIVE.ORG BOOKREADER VIEW -->
+        <!-- SBOOKS BOOKREADER VIEW: BOOK FIRST (WIDE STAGE) + SIDE OPTIONS DOCK -->
         <section id="readerView" class="view">
           <div id="readerShell" class="bookreader-shell">
-            <!-- Top BookReader Header -->
+            <!-- Clean Minimal BookReader Header -->
             <div class="br-topbar">
               <div class="br-title-block">
-                <span class="eyebrow" id="readerFormatBadge">Archive BookReader</span>
+                <span class="eyebrow" id="readerFormatBadge">SBooks Reader</span>
                 <h2 id="readerTitle">Choose a book to read</h2>
                 <span id="readerMeta">Open any book, PDF, PPTX, EPUB, or DOCX from Home.</span>
               </div>
 
               <div class="br-top-actions">
-                <div class="br-search-inline">
-                  <input id="readerSearchInput" type="search" placeholder="Search inside book..." />
-                </div>
                 <select id="readerThemeSelect" aria-label="Page theme" title="Page paper theme">
                   <option value="paper">Paper</option>
                   <option value="sepia">Sepia</option>
                   <option value="dark">Night</option>
                 </select>
-                <button id="ttsBtn" class="mini-btn secondary" type="button">Listen</button>
-                <button id="readerAiBtn" class="mini-btn" type="button">AI Assistant</button>
-                <button id="readerDrawerBtn" class="mini-btn secondary" type="button">Notes &amp; Contents</button>
-                <button id="readerSaveBtn" class="mini-btn secondary" type="button">Save</button>
-                <button id="readerDownloadBtn" class="mini-btn secondary" type="button">Download</button>
-                <button id="bookmarkBtn" class="mini-btn" type="button">Bookmark</button>
-                <button id="highlightBtn" class="mini-btn" type="button">Highlight</button>
+                <button id="readerDrawerBtn" class="mini-btn" type="button">Reader Options</button>
+                <button id="readerAiBtn" class="mini-btn secondary" type="button">AI Assistant</button>
                 <button id="fullscreenBtn" class="mini-btn secondary" type="button">Full</button>
               </div>
             </div>
 
-            <!-- Main Desk Stage + Collapsible Side Drawer -->
+            <!-- Book Canvas FIRST (Left/Primary), Optional Side Panel on Right -->
             <div class="br-body">
-              <aside id="readerDrawer" class="br-drawer">
+              <!-- Primary Book Reading Desk -->
+              <div id="readerStageWrap" class="br-stage-wrap">
+                <button id="prevEdgeBtn" class="br-edge-arrow left" type="button" aria-label="Previous page" title="Previous page">‹</button>
+                <div id="readerPane" class="br-stage theme-paper">
+                  <div class="empty-state">
+                    <h3>Select a book to open in SBooks Reader</h3>
+                    <p>Supports PDF, Two-Page Spread, Single Page, Thumbnails, Zoom, Search &amp; AI.</p>
+                  </div>
+                </div>
+                <button id="nextEdgeBtn" class="br-edge-arrow right" type="button" aria-label="Next page" title="Next page">›</button>
+              </div>
+
+              <!-- Right Side Reading Options & Notes Dock -->
+              <aside id="readerDrawer" class="br-drawer" aria-label="Reading Options and Contents">
+                <div class="br-drawer-head">
+                  <strong>Reading Options</strong>
+                  <button id="closeDrawerBtn" class="mini-btn secondary icon-btn" type="button" aria-label="Hide Options">×</button>
+                </div>
+
+                <div class="br-quick-grid">
+                  <button id="readerSaveBtn" class="mini-btn secondary" type="button">Save</button>
+                  <button id="readerDownloadBtn" class="mini-btn secondary" type="button">Download</button>
+                  <button id="ttsBtn" class="mini-btn secondary" type="button">Listen</button>
+                  <button id="bookmarkBtn" class="mini-btn secondary" type="button">Bookmark</button>
+                  <button id="highlightBtn" class="mini-btn secondary br-span-2" type="button">Highlight Selected Text</button>
+                </div>
+
+                <div class="br-drawer-search">
+                  <input id="readerSearchInput" type="search" placeholder="Search inside this book..." />
+                </div>
+
                 <div id="readerSearchResultsWrap" class="hidden">
                   <h3>Search Matches</h3>
                   <div id="readerSearchResults" class="list compact-list"></div>
@@ -323,19 +345,7 @@
                 <div id="noteList" class="list"></div>
               </aside>
 
-              <!-- Dark Archive Reading Desk with Edge Flip Buttons -->
-              <div class="br-stage-wrap">
-                <button id="prevEdgeBtn" class="br-edge-arrow left" type="button" aria-label="Previous page" title="Previous page">‹</button>
-                <div id="readerPane" class="br-stage theme-paper">
-                  <div class="empty-state">
-                    <h3>Select a book to open in BookReader</h3>
-                    <p>Supports Two-Page Spread, Single Page, Thumbnail Grid, Zoom, Search &amp; Audio.</p>
-                  </div>
-                </div>
-                <button id="nextEdgeBtn" class="br-edge-arrow right" type="button" aria-label="Next page" title="Next page">›</button>
-              </div>
-
-              <!-- AI Reading & LLM Assistant Side Panel -->
+              <!-- Right Side AI Reading & LLM Assistant Dock -->
               <aside id="aiPanel" class="br-ai-panel collapsed" aria-label="AI Reading Assistant">
                 <div class="ai-panel-head">
                   <div>
@@ -380,7 +390,7 @@
               </aside>
             </div>
 
-            <!-- Classic Archive.org BookReader Bottom Control Bar & Scrubber -->
+            <!-- BookReader Bottom Page Controls -->
             <div class="br-footer">
               <div class="br-view-modes" role="group" aria-label="BookReader view mode">
                 <button id="mode1UpBtn" class="mini-btn secondary" type="button" title="1-Page View">1-Page</button>
@@ -414,7 +424,7 @@
             <form id="bookForm" class="panel">
               <div class="section-heading">
                 <div>
-                  <h2 id="bookFormHeading">Upload to SansBook Archive</h2>
+                  <h2 id="bookFormHeading">Upload to SBooks</h2>
                   <small class="muted-note">Anyone can upload section-wise text or files without logging in.</small>
                 </div>
                 <span id="uploadRoleHint" class="badge badge-approved">Open Upload</span>
@@ -1035,7 +1045,7 @@
             <path d="M19 16h14M19 21h14" stroke="#f2f5f8" stroke-width="1.8" stroke-linecap="round"/>
             <path d="M29 9v7.5l2.5-2 2.5 2V9z" fill="#38a39d"/>
           </svg>
-          SansBook Digital Archive — Universal Access to Knowledge
+          SBooks — Universal Access to Knowledge
         </span>
         <div class="footer-links">
           <button class="link-btn" type="button" data-go="legal">Legal &amp; Copyright Report</button>
@@ -1146,17 +1156,17 @@
     <dialog id="tourDialog" class="modal modal-wide">
       <div class="detail-shell">
         <div class="section-heading">
-          <h2>SansBook Archive Quick Tour</h2>
+          <h2>SBooks Quick Tour</h2>
           <button id="closeTourBtn" class="mini-btn secondary icon-btn" type="button" aria-label="Close">X</button>
         </div>
         <div class="hierarchy-list">
           <div class="list-item">
-            <strong>1. Archive-Style Home &amp; Section Directory</strong>
-            <span>Search across titles, authors, or full text, filter by media/section icons, and see who is logged in + every section's books in the left panel.</span>
+            <strong>1. Section Directory &amp; Random Front Covers</strong>
+            <span>Search across titles, authors, or full text, explore random 1–5 hardcover front covers, and see every section's books in the left panel.</span>
           </div>
           <div class="list-item">
-            <strong>2. Archive BookReader (2-Page Spread, 1-Page &amp; Thumbnails)</strong>
-            <span>Click <b>Read</b> on any book, PDF, PPTX, EPUB, or DOCX to open the BookReader desk with side-by-side 2-Page Spread, Thumbnail Grid, Zoom, Page Scrubber, Search, and Audio Listen.</span>
+            <strong>2. SBooks BookReader (Book First + Side Options)</strong>
+            <span>Click <b>Read</b> on any book, PDF, PPTX, EPUB, or DOCX to open the wide BookReader with optional Side Options, AI Assistant, Zoom, and Audio Listen.</span>
           </div>
           <div class="list-item">
             <strong>3. Upload Section-Wise Text or Files Without Login</strong>
@@ -1168,7 +1178,7 @@
           </div>
         </div>
         <div class="button-row">
-          <button id="tourBrowseBtn" class="mini-btn" type="button">Explore Archive</button>
+          <button id="tourBrowseBtn" class="mini-btn" type="button">Explore Library</button>
           <button id="tourUploadBtn" class="mini-btn secondary" type="button">Upload Section-Wise</button>
         </div>
       </div>
@@ -1207,7 +1217,7 @@
         <div class="section-heading">
           <div>
             <span class="eyebrow">AI Catalog Assistant</span>
-            <h2>Ask SansBook AI Librarian</h2>
+            <h2>Ask SBooks AI Librarian</h2>
           </div>
           <button id="closeAiLibrarianBtn" class="mini-btn secondary icon-btn" type="button" aria-label="Close">X</button>
         </div>
@@ -1218,7 +1228,7 @@
         </form>
         <div id="aiLibrarianAnswer" class="ai-msg bot">
           <small>AI Librarian</small>
-          <p>Ask for book recommendations, topic comparisons, or search across the full archive.</p>
+          <p>Ask for book recommendations, topic comparisons, or search across the full library.</p>
         </div>
         <div id="aiLibrarianMatches" class="stack-list"></div>
       </div>
@@ -1299,11 +1309,11 @@
     </dialog>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="config.js?v=18"></script>
-    <script src="parsers.js?v=18"></script>
-    <script src="storage.js?v=18"></script>
-    <script src="ai.js?v=18"></script>
-    <script src="news.js?v=18"></script>
-    <script src="app.js?v=18"></script>
+    <script src="config.js?v=19"></script>
+    <script src="parsers.js?v=19"></script>
+    <script src="storage.js?v=19"></script>
+    <script src="ai.js?v=19"></script>
+    <script src="news.js?v=19"></script>
+    <script src="app.js?v=19"></script>
   </body>
 </html>

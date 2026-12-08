@@ -356,7 +356,7 @@
       try {
         const llm = await callLLM({
           prompt: `Translate the following text accurately into natural ${langName}. Preserve meaning and bullet formatting. Return only the translated text.`,
-          systemPrompt: `You are an expert literary translator for SansBook Archive. Translate cleanly into ${langName}.`,
+          systemPrompt: `You are an expert literary translator for SBooks. Translate cleanly into ${langName}.`,
           context: clean.slice(0, 6000),
           supabaseClient,
           isGuest

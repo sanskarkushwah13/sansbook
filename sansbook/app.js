@@ -547,7 +547,9 @@ const els = {
   shuffleCoversBtn: document.querySelector("#shuffleCoversBtn"),
   heroCoverCountSelect: document.querySelector("#heroCoverCountSelect"),
   featuredCoverBadge: document.querySelector("#featuredCoverBadge"),
-  featuredCoversStage: document.querySelector("#featuredCoversStage")
+  featuredCoversStage: document.querySelector("#featuredCoversStage"),
+  readerStageWrap: document.querySelector("#readerStageWrap"),
+  closeDrawerBtn: document.querySelector("#closeDrawerBtn")
 };
 
 const currentUserId = () => state.user?.id || "guest";
@@ -1976,7 +1978,7 @@ async function renderReaderBook(book) {
   const remainingWords = chapters.slice(state.currentPage).reduce((sum, ch) => sum + String(ch.text || "").trim().split(/\s+/).filter(Boolean).length, 0);
   const minsLeft = Math.max(1, Math.ceil(remainingWords / 200));
 
-  els.readerFormatBadge.textContent = `Archive BookReader • ${(book.doc_format || "text").toUpperCase()} • ${book.category}`;
+  els.readerFormatBadge.textContent = `SBooks Reader • ${(book.doc_format || "text").toUpperCase()} • ${book.category}`;
   els.readerTitle.textContent = book.title;
   els.readerMeta.textContent = `${book.author} • Page ${state.currentPage + 1} of ${chapters.length} (${pct}%) • ~${minsLeft} min left`;
   els.readerProgressBar.style.width = `${pct}%`;
@@ -2006,6 +2008,7 @@ async function renderReaderBook(book) {
   });
 
   const isPdf = book.doc_format === "pdf";
+  els.readerStageWrap?.classList.toggle("is-pdf-mode", isPdf);
   if (!isPdf && book.file_url) {
     const extBar = document.createElement("div");
     extBar.className = "pdf-toolbar";
@@ -2027,9 +2030,10 @@ async function renderReaderBook(book) {
     if (pdfSrc) {
       const bar = document.createElement("div");
       bar.className = "pdf-toolbar";
-      bar.innerHTML = `<span>PDF BookReader (${escapeHtml(book.file_name || "document.pdf")})</span><a class="mini-btn secondary" href="${escapeHtml(pdfSrc)}" target="_blank" rel="noopener">Open Full PDF</a>`;
+      bar.innerHTML = `<span>PDF Document • Fit Width</span><a class="mini-btn secondary" href="${escapeHtml(pdfSrc)}" target="_blank" rel="noopener">Open Full PDF ↗</a>`;
       const iframe = document.createElement("iframe");
-      iframe.src = `${pdfSrc}#page=${state.currentPage + 1}`;
+      const hashSep = pdfSrc.includes("#") ? "&" : "#";
+      iframe.src = `${pdfSrc}${hashSep}page=${state.currentPage + 1}&navpanes=0&view=FitH&toolbar=1`;
       iframe.title = book.title;
       els.readerPane.append(bar, iframe);
     } else {
@@ -2143,6 +2147,9 @@ async function openReader(bookId) {
   saveLocalData();
   renderAll();
   resetReaderAiPanel(book);
+  if (els.readerDrawer) {
+    els.readerDrawer.classList.toggle("collapsed", window.innerWidth < 1024);
+  }
   setView("reader");
   await renderReaderBook(book);
   if (supabaseClient && book.status === "approved" && /^[0-9a-f-]{36}$/i.test(String(bookId))) {
@@ -3604,8 +3611,11 @@ function bindEvents() {
   });
 
   els.readerDrawerBtn?.addEventListener("click", () => {
-    els.readerDrawer?.classList.toggle("collapsed");
+    if (!els.readerDrawer) return;
+    const isCollapsed = els.readerDrawer.classList.toggle("collapsed");
+    if (!isCollapsed) els.aiPanel?.classList.add("collapsed");
   });
+  els.closeDrawerBtn?.addEventListener("click", () => els.readerDrawer?.classList.add("collapsed"));
 
   const setViewMode = (mode) => {
     state.readerViewMode = mode;
@@ -3681,7 +3691,7 @@ function bindEvents() {
   els.readerAiBtn?.addEventListener("click", () => {
     if (!els.aiPanel) return;
     const isCollapsed = els.aiPanel.classList.toggle("collapsed");
-    if (!isCollapsed && window.innerWidth < 1200) els.readerDrawer?.classList.add("collapsed");
+    if (!isCollapsed) els.readerDrawer?.classList.add("collapsed");
     updateAiProviderBadge();
   });
   els.closeAiPanelBtn?.addEventListener("click", () => els.aiPanel?.classList.add("collapsed"));
