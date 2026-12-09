@@ -193,6 +193,8 @@ const ROLE_LEVEL = { guest: 0, reader: 1, author: 2, admin: 3 };
 const SUPPORTED_UPLOAD_EXTS = new Set(["pdf", "epub", "pptx", "ppt", "docx", "doc", "txt", "md", "html", "htm", "csv", "json"]);
 const VALID_VIEWS = ["home", "news", "planner", "library", "reader", "author", "admin", "login", "legal"];
 
+const BOOT_START_MS = performance.now();
+
 function localTodayIso() {
   const now = new Date();
   const y = now.getFullYear();
@@ -258,6 +260,10 @@ const state = {
   newsKind: "all",
   newsQuery: "",
   newsLoading: false,
+  newsLoadingMore: false,
+  newsPage: 1,
+  newsViewMode: "reels",
+  reelsActiveIndex: 0,
   newsLastSynced: "",
   newsTimerId: null,
   selectedNewsId: null,
@@ -277,6 +283,8 @@ const state = {
 
 const els = {
   toast: document.querySelector("#toast"),
+  appSplashLoader: document.querySelector("#appSplashLoader"),
+  navBookStrip: document.querySelector("#navBookStrip"),
   backendStatus: document.querySelector("#backendStatus"),
   navBtns: document.querySelectorAll(".nav-btn"),
   adminNavBtn: document.querySelector("#adminNavBtn"),
@@ -565,6 +573,17 @@ const els = {
   featuredCoversStage: document.querySelector("#featuredCoversStage"),
   readerStageWrap: document.querySelector("#readerStageWrap"),
   closeDrawerBtn: document.querySelector("#closeDrawerBtn"),
+  readerReelsBtn: document.querySelector("#readerReelsBtn"),
+  newsModeReelsBtn: document.querySelector("#newsModeReelsBtn"),
+  newsModeDeskBtn: document.querySelector("#newsModeDeskBtn"),
+  newsReelsWrap: document.querySelector("#newsReelsWrap"),
+  newsReelsTrack: document.querySelector("#newsReelsTrack"),
+  newsReelsCounter: document.querySelector("#newsReelsCounter"),
+  newsReelsAutoStatus: document.querySelector("#newsReelsAutoStatus"),
+  newsReelsPrevBtn: document.querySelector("#newsReelsPrevBtn"),
+  newsReelsNextBtn: document.querySelector("#newsReelsNextBtn"),
+  newsReelsLoadMoreBtn: document.querySelector("#newsReelsLoadMoreBtn"),
+  newsDeskLayout: document.querySelector("#newsDeskLayout"),
   railPlannerBtn: document.querySelector("#railPlannerBtn"),
   plannerIdentityNote: document.querySelector("#plannerIdentityNote"),
   plannerDayProgress: document.querySelector("#plannerDayProgress"),
@@ -725,9 +744,49 @@ const STARTER_COMMUNITY_POSTS = [
     title: "Why Retrieval-Augmented Generation (RAG) Exists Alongside LLMs",
     topic: "Machine Learning",
     why_created: "Static LLM weights freeze knowledge at training cutoff and hallucinate under private/fresh queries. RAG decouples reasoning from live factual memory.",
-    body: "Even strong foundation models suffer from frozen training cutoffs and parametric hallucination. RAG indexes live PDFs and databases so models retrieve grounded passages with clickable citations at query time.",
+    body: "Even strong foundation models suffer from frozen training cutoffs and parametric hallucination. RAG indexes live PDFs and databases so models retrieve grounded passages with clickable citations at query time.\nInstead of retraining billions of weights daily, teams swap updated vector indexes in seconds.\nHybrid search blends dense embeddings with exact keyword matching for reliable recall.\nEvery answer becomes auditable because readers can verify the exact source paragraph.",
     reference_url: "https://arxiv.org/pdf/2312.10997",
     created_at: "2026-12-07T08:30:00Z"
+  },
+  {
+    id: "c3a6f94d-9e53-53c6-9f24-334455667703",
+    author_name: "SansBook Systems Desk",
+    title: "Small Language Models (SLMs) Running Fast Directly on Phones",
+    topic: "AI & LLMs",
+    why_created: "Cloud-only inference adds network latency, server bills, and privacy risk — 4-bit quantized 1B–3B models bring instant offline intelligence to mobile.",
+    body: "Quantizing weights from 16-bit floats to 4-bit integers shrinks memory needs by nearly 4x.\nOn-device NPUs keep personal notes, voice transcripts, and reading summaries private without leaving your phone.\nSpeculative decoding pairs tiny draft models with larger verifiers for 2x faster token generation.\nHybrid routing sends simple summaries locally and reserves cloud models only for deep multi-step reasoning.\nBattery usage drops sharply when prompts stay concise and context caches are reused across turns.",
+    reference_url: "https://arxiv.org/abs/2404.14219",
+    created_at: "2026-12-09T11:00:00Z"
+  },
+  {
+    id: "d4b7a05e-af64-54d7-8a35-445566778804",
+    author_name: "SansBook Quantum Lab",
+    title: "Why Logical Qubits Need Error Correction Codes Right Now",
+    topic: "Quantum Computing",
+    why_created: "Physical superconducting and trapped-ion qubits lose coherence in microseconds; surface and LDPC codes pool many noisy qubits into one reliable logical qubit.",
+    body: "Heat, stray electromagnetic fields, and control jitter flip fragile quantum states before deep algorithms finish.\nSurface codes arrange physical data and ancilla qubits in a 2D lattice to detect bit and phase flips continuously.\nRecent quantum LDPC breakthroughs slash physical qubit overhead by up to 5x compared to classic planar codes.\nReal-time FPGA decoders must identify syndromes faster than the next gate cycle to avoid error backlog.\nCrossing the break-even threshold turns quantum processors from lab demos into fault-tolerant computers.",
+    reference_url: "https://arxiv.org/abs/2308.07915",
+    created_at: "2026-12-09T10:20:00Z"
+  },
+  {
+    id: "e5c8b16f-ba75-55e8-9b46-556677889905",
+    author_name: "SansBook Engineering",
+    title: "Async Event Loops vs Multi-Core Threads in Modern Python",
+    topic: "Python & Software",
+    why_created: "Choosing the wrong concurrency model stalls web servers or wastes CPU cores — async shines on waiting I/O while processes unlock true CPU speed.",
+    body: "Asyncio handles thousands of concurrent network API fetches inside one thread by switching tasks whenever a socket waits.\nBlocking file compression or heavy PDF parsing inside an async loop freezes every other request in queue.\nPython 3.13+ free-threaded builds begin lifting the Global Interpreter Lock for genuine multi-core thread scaling.\nRule of thumb: use async for APIs/streams, process pools for math/ML preprocessing, and keep queues bounded.\nMeasuring p95 latency under load quickly exposes whether your bottleneck is network wait or CPU saturation.",
+    reference_url: "https://docs.python.org/3/library/asyncio.html",
+    created_at: "2026-12-09T09:40:00Z"
+  },
+  {
+    id: "f6d9c27a-cb86-56f9-ac57-667788990006",
+    author_name: "SansBook Learning Lab",
+    title: "Active Recall & Hour-Blocked Study Beats Passive Re-Reading",
+    topic: "Latest Tech",
+    why_created: "Cognitive science shows highlighting feels productive but fades fast; testing yourself on specific hourly goals builds durable long-term memory.",
+    body: "Passive re-reading tricks the brain with familiarity instead of actual mastery when solving new problems.\nClosing the book after 25 minutes and writing 4 takeaway lines forces neural retrieval pathways to strengthen.\nAssigning clear 1-hour blocks (Morning Python, Evening Research) reduces decision fatigue every day.\nSpaced intervals — Today, Kal (Day +1), Day +3, Week +1 — lock formulas and concepts before exams.\nPairing audio voice planning with calendar checkboxes keeps daily streaks visible without overwhelm.",
+    reference_url: "https://scholar.google.com/scholar?q=active+recall+spaced+repetition+learning",
+    created_at: "2026-12-09T08:50:00Z"
   }
 ];
 
@@ -889,8 +948,14 @@ async function loadRemoteData() {
     supabaseClient.from("community_comments").select("*").order("created_at", { ascending: false }).limit(200)
   ]);
   const localPosts = parseLocalJson("sansbook.communityPosts", []);
-  const postIds = new Set((remotePosts || []).map((p) => p.id));
-  state.communityPosts = [...(remotePosts || []), ...localPosts.filter((p) => !postIds.has(p.id))];
+  const postIds = new Set();
+  const mergedPosts = [];
+  [...(remotePosts || []), ...localPosts, ...STARTER_COMMUNITY_POSTS].forEach((p) => {
+    if (!p?.id || postIds.has(p.id)) return;
+    postIds.add(p.id);
+    mergedPosts.push(p);
+  });
+  state.communityPosts = mergedPosts;
 
   const localComments = parseLocalJson("sansbook.communityComments", []);
   const commentIds = new Set((remoteComments || []).map((c) => c.id));
@@ -908,8 +973,13 @@ async function loadRemoteData() {
   }
 }
 
-async function loadState() {
-  const hasDisk = await window.SansBookStorage.checkDiskServer();
+async function loadState({ catalogPromise = null } = {}) {
+  const [hasDisk, authRes] = await Promise.all([
+    window.SansBookStorage.checkDiskServer(),
+    supabaseClient ? supabaseClient.auth.getUser() : Promise.resolve({ data: null }),
+    catalogPromise || Promise.resolve()
+  ]);
+
   state.hasDiskServer = hasDisk;
   els.backendStatus.textContent = supabaseClient ? "Cloud Ready" : (hasDisk ? "Local + Disk" : "Local Mode");
   if (els.diskSyncStatus) {
@@ -923,9 +993,8 @@ async function loadState() {
   }
 
   if (supabaseClient) {
-    const { data } = await supabaseClient.auth.getUser();
-    if (data?.user) {
-      state.user = data.user;
+    if (authRes?.data?.user) {
+      state.user = authRes.data.user;
       await loadProfile();
     } else {
       state.user = { id: DEMO_ACCOUNTS.guest.id, email: DEMO_ACCOUNTS.guest.email };
@@ -1782,19 +1851,58 @@ function renderFeaturedCovers(forceReshuffle = false) {
   });
 }
 
-function renderAll() {
+function renderNavBookStrip() {
+  if (!els.navBookStrip) return;
+  const popular = approvedBooks()
+    .slice()
+    .sort((a, b) => ((b.downloads || 0) * 3 + (b.views || 0)) - ((a.downloads || 0) * 3 + (a.views || 0)))
+    .slice(0, 4);
+
+  els.navBookStrip.innerHTML = "";
+  popular.forEach((book, idx) => {
+    const [a, b] = coverPairs[idx % coverPairs.length];
+    const fmt = String(book.doc_format || "book").toUpperCase().slice(0, 4);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "nav-book-thumb";
+    btn.title = `${book.title} (${book.downloads || 0} downloads) — Click to read`;
+    btn.innerHTML = `
+      <span class="nav-book-mini-cover" style="--cover-a:${a};--cover-b:${b};">${escapeHtml(fmt)}</span>
+      <span class="nav-book-thumb-meta">
+        <strong>${escapeHtml(book.title)}</strong>
+        <small>↓ ${Number(book.downloads || 0).toLocaleString()}</small>
+      </span>
+    `;
+    btn.addEventListener("click", () => openReader(book.id));
+    els.navBookStrip.append(btn);
+  });
+}
+
+let deferredRenderTimer = null;
+function renderAll({ immediateAll = false } = {}) {
   updateAccount();
+  renderNavBookStrip();
   renderFeaturedCovers(false);
   renderCategories();
   renderContinueReading();
   renderBooks();
-  renderLibrary();
-  renderAuthor();
-  renderAdmin();
-  renderLegal();
-  renderStats();
-  renderNews();
-  renderPlanner();
+
+  const renderSecondaryViews = () => {
+    renderLibrary();
+    renderAuthor();
+    renderAdmin();
+    renderLegal();
+    renderStats();
+    renderNews();
+    renderPlanner();
+  };
+
+  if (immediateAll) {
+    renderSecondaryViews();
+  } else {
+    clearTimeout(deferredRenderTimer);
+    deferredRenderTimer = setTimeout(renderSecondaryViews, 35);
+  }
 }
 
 async function addToLibrary(bookId, shelf = "want") {
@@ -3963,6 +4071,136 @@ function renderNewsArticle(item) {
   renderNewsComments(item);
 }
 
+function extractIdeaLines(item) {
+  const rawParts = [];
+  if (item.whyCreated) rawParts.push(item.whyCreated);
+  const text = `${item.summary || ""}\n${item.fullText || ""}`
+    .replace(/^Source:.*$/gm, "")
+    .replace(/^Published:.*$/gm, "")
+    .replace(/^Official URL:.*$/gm, "")
+    .replace(/^Full PDF:.*$/gm, "")
+    .trim();
+
+  text
+    .split(/\n+|(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 24)
+    .forEach((s) => rawParts.push(s));
+
+  const seen = new Set();
+  const cleanLines = [];
+  rawParts.forEach((line) => {
+    const key = line.toLowerCase().slice(0, 48);
+    if (seen.has(key) || cleanLines.length >= 5) return;
+    seen.add(key);
+    cleanLines.push(line.length > 185 ? `${line.slice(0, 182)}...` : line);
+  });
+
+  if (cleanLines.length < 4) {
+    const topicLine = `Focus Area: ${item.topic || "Research & Technology"} (${item.source || "Live Wire"}).`;
+    const engagementLine = item.citations
+      ? `Community Signal: ${item.citations} citations / engagement points recorded.`
+      : `Quick Take: Open in BookReader for deep notes, AI breakdown, and translation.`;
+    const authorLine = item.authors?.length
+      ? `Contributors: ${item.authors.slice(0, 3).join(", ")} · Published ${item.published || "Recent"}.`
+      : `Published ${item.published || "Recent"} · ${item.venue || "Open Knowledge Feed"}.`;
+    [topicLine, authorLine, engagementLine].forEach((extra) => {
+      if (cleanLines.length < 4 && !cleanLines.includes(extra)) cleanLines.push(extra);
+    });
+  }
+  return cleanLines.slice(0, 5);
+}
+
+function setNewsViewMode(mode = "reels") {
+  state.newsViewMode = mode === "desk" ? "desk" : "reels";
+  const isReels = state.newsViewMode === "reels";
+  els.newsReelsWrap?.classList.toggle("hidden", !isReels);
+  els.newsDeskLayout?.classList.toggle("hidden", isReels);
+  els.newsModeReelsBtn?.classList.toggle("secondary", !isReels);
+  els.newsModeDeskBtn?.classList.toggle("secondary", isReels);
+}
+
+function scrollToReelIndex(index) {
+  if (!els.newsReelsTrack) return;
+  const cards = els.newsReelsTrack.querySelectorAll(".reel-card");
+  if (!cards.length) return;
+  const clamped = Math.max(0, Math.min(cards.length - 1, index));
+  state.reelsActiveIndex = clamped;
+  cards[clamped].scrollIntoView({ behavior: "smooth", block: "start" });
+  if (els.newsReelsCounter) {
+    els.newsReelsCounter.textContent = `Reel ${clamped + 1} of ${cards.length}`;
+  }
+}
+
+function renderNewsReels(items) {
+  if (!els.newsReelsTrack) return;
+  setNewsViewMode(state.newsViewMode || "reels");
+
+  if (!items.length) {
+    els.newsReelsTrack.innerHTML = `<div class="empty-state"><h3>Loading reels...</h3><p>Auto-fetching concise 4–5 line blog &amp; research ideas.</p></div>`;
+    if (els.newsReelsCounter) els.newsReelsCounter.textContent = "Reel 0 of 0";
+    return;
+  }
+
+  const prevScrollTop = els.newsReelsTrack.scrollTop;
+  els.newsReelsTrack.innerHTML = "";
+  items.forEach((item, idx) => {
+    const ideaLines = extractIdeaLines(item);
+    const card = document.createElement("article");
+    card.className = "reel-card";
+    card.dataset.reelIndex = String(idx);
+    card.innerHTML = `
+      <div>
+        <div class="reel-head">
+          <div class="row-gap">
+            <span class="book-category">${escapeHtml(item.topic || "Ideas")}</span>
+            <span class="news-source-tag">${escapeHtml(item.sourceBadge || item.source || "Feed")}</span>
+          </div>
+          <span class="muted-note">#${idx + 1} · ${escapeHtml(item.published || "")}</span>
+        </div>
+        <h3 class="reel-title">${escapeHtml(item.title)}</h3>
+      </div>
+
+      <ol class="reel-lines">
+        ${ideaLines.map((line, lineIdx) => `
+          <li>
+            <span class="reel-line-num">${lineIdx + 1}</span>
+            <span>${escapeHtml(line)}</span>
+          </li>
+        `).join("")}
+      </ol>
+
+      <div class="reel-footer">
+        <span class="muted-note">${escapeHtml((item.authors || []).join(", ") || item.venue || "SBooks Wire")}</span>
+        <div class="row-gap">
+          <button class="mini-btn secondary" type="button" data-action="reel-explain">AI Why It Matters</button>
+          <button class="mini-btn" type="button" data-action="reel-read">Open in BookReader →</button>
+        </div>
+      </div>
+    `;
+
+    card.querySelector('[data-action="reel-read"]')?.addEventListener("click", () => {
+      state.selectedNewsId = item.id;
+      openNewsArticleInBookReader();
+    });
+    card.querySelector('[data-action="reel-explain"]')?.addEventListener("click", () => {
+      state.selectedNewsId = item.id;
+      setNewsViewMode("desk");
+      renderNewsArticle(item);
+      runNewsAiExplain();
+    });
+    els.newsReelsTrack.append(card);
+  });
+
+  if (prevScrollTop > 0 && state.newsLoadingMore) {
+    els.newsReelsTrack.scrollTop = prevScrollTop;
+  }
+  const activeIdx = Math.max(0, Math.min(items.length - 1, state.reelsActiveIndex || 0));
+  if (els.newsReelsCounter) {
+    els.newsReelsCounter.textContent = `Reel ${activeIdx + 1} of ${items.length}`;
+  }
+}
+
 function renderNews() {
   if (!els.newsFeedList) return;
   renderNewsApiBadges();
@@ -3973,6 +4211,8 @@ function renderNews() {
   if (!items.some((x) => x.id === state.selectedNewsId)) {
     state.selectedNewsId = items[0]?.id || null;
   }
+
+  renderNewsReels(items);
 
   els.newsFeedList.innerHTML = "";
   if (!items.length) {
@@ -4034,10 +4274,12 @@ async function syncResearchNews({ quiet = false, force = false } = {}) {
   renderNews();
 
   try {
+    state.newsPage = 1;
     const res = await window.SansBookNews.fetchAllFeeds({
       query: state.newsQuery,
       topic: state.newsTopic,
-      hasLocalApi: state.hasDiskServer
+      hasLocalApi: state.hasDiskServer,
+      page: 1
     });
     state.newsItems = res.items || [];
     state.newsStatuses = res.statuses || [];
@@ -4063,6 +4305,43 @@ async function syncResearchNews({ quiet = false, force = false } = {}) {
     state.newsLoading = false;
     if (els.newsRefreshBtn) els.newsRefreshBtn.disabled = false;
     renderNews();
+  }
+}
+
+async function loadMoreReels() {
+  if (!window.SansBookNews || state.newsLoading || state.newsLoadingMore) return;
+  state.newsLoadingMore = true;
+  if (els.newsReelsAutoStatus) els.newsReelsAutoStatus.textContent = "Auto-fetching next page of live research & blogs...";
+  if (els.newsReelsLoadMoreBtn) els.newsReelsLoadMoreBtn.disabled = true;
+
+  try {
+    const nextPage = (state.newsPage || 1) + 1;
+    const res = await window.SansBookNews.fetchAllFeeds({
+      query: state.newsQuery,
+      topic: state.newsTopic,
+      hasLocalApi: state.hasDiskServer,
+      page: nextPage
+    });
+    const existing = new Set(state.newsItems.map((x) => x.title.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 72)));
+    const fresh = (res.items || []).filter((item) => {
+      const key = item.title.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 72);
+      if (existing.has(key)) return false;
+      existing.add(key);
+      return true;
+    });
+    state.newsPage = nextPage;
+    if (fresh.length) {
+      state.newsItems.push(...fresh);
+      renderNews();
+      if (els.newsReelsAutoStatus) els.newsReelsAutoStatus.textContent = `Loaded +${fresh.length} fresh reels · Scroll for more`;
+    } else if (els.newsReelsAutoStatus) {
+      els.newsReelsAutoStatus.textContent = "All recent reels loaded · Click Fetch More or change topic";
+    }
+  } catch {
+    if (els.newsReelsAutoStatus) els.newsReelsAutoStatus.textContent = "Offline fallback active — showing curated & cached reels";
+  } finally {
+    state.newsLoadingMore = false;
+    if (els.newsReelsLoadMoreBtn) els.newsReelsLoadMoreBtn.disabled = false;
   }
 }
 
@@ -4273,6 +4552,37 @@ function bindNewsEvents() {
   els.heroCoverCountSelect?.addEventListener("change", () => {
     state.featuredCoverMode = els.heroCoverCountSelect.value || "random";
     renderFeaturedCovers(true);
+  });
+
+  els.readerReelsBtn?.addEventListener("click", () => {
+    setNewsViewMode("reels");
+    setView("news");
+  });
+  els.newsModeReelsBtn?.addEventListener("click", () => setNewsViewMode("reels"));
+  els.newsModeDeskBtn?.addEventListener("click", () => setNewsViewMode("desk"));
+  els.newsReelsPrevBtn?.addEventListener("click", () => scrollToReelIndex((state.reelsActiveIndex || 0) - 1));
+  els.newsReelsNextBtn?.addEventListener("click", () => scrollToReelIndex((state.reelsActiveIndex || 0) + 1));
+  els.newsReelsLoadMoreBtn?.addEventListener("click", loadMoreReels);
+
+  let reelScrollRaf = null;
+  els.newsReelsTrack?.addEventListener("scroll", () => {
+    if (reelScrollRaf) return;
+    reelScrollRaf = requestAnimationFrame(() => {
+      reelScrollRaf = null;
+      const track = els.newsReelsTrack;
+      if (!track) return;
+      const cardHeight = track.clientHeight || 1;
+      const totalCards = track.querySelectorAll(".reel-card").length;
+      if (!totalCards) return;
+      const idx = Math.max(0, Math.min(totalCards - 1, Math.round(track.scrollTop / cardHeight)));
+      state.reelsActiveIndex = idx;
+      if (els.newsReelsCounter) {
+        els.newsReelsCounter.textContent = `Reel ${idx + 1} of ${totalCards}`;
+      }
+      if (idx >= totalCards - 2 && !state.newsLoadingMore) {
+        loadMoreReels();
+      }
+    });
   });
 
   els.newsRefreshBtn?.addEventListener("click", () => syncResearchNews({ quiet: false, force: true }));
@@ -4825,7 +5135,21 @@ function bindPlannerEvents() {
   });
 }
 
+function dismissSplashLoader(minHoldMs = 700) {
+  const splash = els.appSplashLoader;
+  if (!splash) return;
+  const hideNow = () => {
+    splash.classList.add("is-done");
+    setTimeout(() => splash.remove(), 600);
+  };
+  const remaining = Math.max(0, minHoldMs - (performance.now() - BOOT_START_MS));
+  setTimeout(hideNow, remaining);
+}
+
 async function init() {
+  els.appSplashLoader?.addEventListener("click", () => dismissSplashLoader(0));
+  setTimeout(() => dismissSplashLoader(0), 2200);
+
   renderSectionInputs();
   setAuthTab("email_otp");
   bindEvents();
@@ -4839,17 +5163,21 @@ async function init() {
       }
     });
   }
-  await loadExternalCatalog();
-  await loadState();
-  renderAll();
+
+  const catalogPromise = loadExternalCatalog();
+  await loadState({ catalogPromise });
+
   const initial = location.hash.replace("#", "");
-  if (initial && VALID_VIEWS.includes(initial)) {
-    setView(initial === "admin" && !isAdmin() ? "home" : initial);
-  } else {
-    setView(isAdmin() ? "admin" : "home");
-  }
+  const initialView = initial && VALID_VIEWS.includes(initial)
+    ? (initial === "admin" && !isAdmin() ? "home" : initial)
+    : (isAdmin() ? "admin" : "home");
+
+  renderAll({ immediateAll: initialView !== "home" });
+  setView(initialView);
+  dismissSplashLoader(720);
+
   updateNewsAutoSyncTimer();
-  if (initial === "news") {
+  if (initialView === "news") {
     syncResearchNews({ quiet: true });
   } else {
     setTimeout(() => {

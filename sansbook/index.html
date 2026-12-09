@@ -13,8 +13,83 @@
     <meta property="og:description" content="Free open-access books, PDFs, 2-Page BookReader, AI Study Assistant, and live Academic &amp; Tech Research News." />
     <meta property="og:url" content="https://sanskarkushwah13.github.io/sansbook/" />
     <meta property="og:image" content="https://sanskarkushwah13.github.io/sansbook/previews/desktop-preview.png" />
-    <link rel="icon" type="image/svg+xml" href="logo.svg?v=21" />
-    <link rel="stylesheet" href="styles.css?v=21" />
+    <link rel="icon" type="image/svg+xml" href="logo.svg?v=22" />
+    <link rel="stylesheet" href="styles.css?v=22" />
+    <style>
+      .app-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 50% 35%, #16222c 0%, #090b0f 75%);
+        color: #f4f7fb;
+        transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.55s ease;
+      }
+      .app-splash.is-done {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .app-splash-inner {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        text-align: center;
+        padding: 24px;
+        animation: splashRiseIn 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      .app-splash-logo {
+        width: 72px;
+        height: 72px;
+        filter: drop-shadow(0 12px 28px rgba(56, 163, 157, 0.32));
+        animation: splashBookBreath 1.8s ease-in-out infinite alternate;
+      }
+      .app-splash-title {
+        font-size: 1.75rem;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        background: linear-gradient(120deg, #ffffff 0%, #7de2dc 65%, #d89d2b 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .app-splash-sub {
+        font-size: 0.84rem;
+        color: #9ba8b8;
+        letter-spacing: 0.03em;
+      }
+      .app-splash-bar {
+        width: 168px;
+        height: 3px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.12);
+        overflow: hidden;
+        margin-top: 4px;
+      }
+      .app-splash-bar > i {
+        display: block;
+        width: 48%;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, #38a39d, #d89d2b);
+        animation: splashLoadSlide 1.15s ease-in-out infinite;
+      }
+      @keyframes splashRiseIn {
+        0% { opacity: 0; transform: translateY(14px) scale(0.92); }
+        100% { opacity: 1; transform: translateY(0) scale(1); }
+      }
+      @keyframes splashBookBreath {
+        0% { transform: scale(0.97); }
+        100% { transform: scale(1.04); }
+      }
+      @keyframes splashLoadSlide {
+        0% { transform: translateX(-110%); }
+        100% { transform: translateX(220%); }
+      }
+    </style>
     <!-- Google Tag (Analytics & Visitor Tracking) -->
     <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-P8CSZ8FR"></script>
     <script>
@@ -24,6 +99,23 @@
     </script>
   </head>
   <body>
+    <!-- SMOOTH GRADUAL SANSBOOK INTRO SPLASH -->
+    <div id="appSplashLoader" class="app-splash" role="status" aria-label="Loading SansBook Library">
+      <div class="app-splash-inner">
+        <svg class="app-splash-logo" viewBox="0 0 48 48" width="72" height="72" fill="none" aria-hidden="true">
+          <rect x="4" y="3" width="40" height="42" rx="9" fill="#0d1117" stroke="#38a39d" stroke-width="1.6"/>
+          <rect x="10" y="9" width="5" height="30" rx="1.5" fill="#05070a" stroke="#2d3744" stroke-width="1"/>
+          <rect x="15" y="9" width="23" height="30" rx="2.5" fill="#131922" stroke="#4f5f70" stroke-width="1.2"/>
+          <path d="M19 16h14M19 21h14M19 26h9" stroke="#f2f5f8" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M15 34.5h22.5v3.2H15z" fill="#f2f5f8" opacity="0.92"/>
+          <path d="M29 9v7.5l2.5-2 2.5 2V9z" fill="#38a39d"/>
+        </svg>
+        <div class="app-splash-title">SansBook</div>
+        <div class="app-splash-sub">Preparing Digital Library &amp; Reader...</div>
+        <div class="app-splash-bar"><i></i></div>
+      </div>
+    </div>
+
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <div class="site-wrap">
@@ -60,6 +152,8 @@
             <button class="nav-btn" type="button" data-view="reader">BookReader</button>
             <button id="adminNavBtn" class="nav-btn hidden" type="button" data-view="admin">Admin</button>
           </nav>
+
+          <div id="navBookStrip" class="nav-book-strip" aria-label="Popular downloadable books"></div>
         </div>
 
         <div class="nav-right">
@@ -312,6 +406,7 @@
                 </select>
                 <button id="readerDrawerBtn" class="mini-btn" type="button">Reader Options</button>
                 <button id="readerAiBtn" class="mini-btn secondary" type="button">AI Assistant</button>
+                <button id="readerReelsBtn" class="mini-btn secondary" type="button" title="Browse auto-scrolling blog & idea reels">Reels Feed →</button>
                 <button id="fullscreenBtn" class="mini-btn secondary" type="button">Full</button>
               </div>
             </div>
@@ -876,7 +971,9 @@
                 <p class="muted-note">Auto-fetching latest papers &amp; tech updates from OpenAlex, Crossref, arXiv, Hacker News &amp; DEV Community — with Book-Reader article mode, AI explanations &amp; community discussion.</p>
               </div>
               <div class="news-hero-actions">
-                <button id="newsRefreshBtn" class="mini-btn" type="button">Sync Live Feeds</button>
+                <button id="newsModeReelsBtn" class="mini-btn" type="button">Reels Feed (Ideas)</button>
+                <button id="newsModeDeskBtn" class="mini-btn secondary" type="button">Full Desk Reader</button>
+                <button id="newsRefreshBtn" class="mini-btn secondary" type="button">Sync Live Feeds</button>
                 <label class="news-auto-toggle">
                   <input id="newsAutoSyncToggle" type="checkbox" checked />
                   <span>Auto-Sync (5m)</span>
@@ -963,8 +1060,25 @@
             </div>
           </form>
 
+          <!-- REELS-STYLE VERTICAL IDEA & BLOG AUTO-SCROLL FEED -->
+          <div id="newsReelsWrap" class="panel reels-shell">
+            <div class="reels-topbar">
+              <div>
+                <span class="eyebrow">Auto-Fetching Knowledge Reels</span>
+                <strong id="newsReelsCounter">Reel 1 of 1</strong>
+                <small id="newsReelsAutoStatus" class="muted-note">Scroll down for the next 4–5 line blog idea · Auto-loads more at bottom</small>
+              </div>
+              <div class="row-gap">
+                <button id="newsReelsPrevBtn" class="mini-btn secondary" type="button">↑ Prev</button>
+                <button id="newsReelsNextBtn" class="mini-btn" type="button">Next Reel ↓</button>
+                <button id="newsReelsLoadMoreBtn" class="mini-btn secondary" type="button">Fetch More</button>
+              </div>
+            </div>
+            <div id="newsReelsTrack" class="reels-track" aria-label="Scrollable blog and research reels"></div>
+          </div>
+
           <!-- SPLIT BOOK-READER STYLE NEWS & COMMUNITY DESK -->
-          <div class="news-desk-layout">
+          <div id="newsDeskLayout" class="news-desk-layout hidden">
             <aside class="panel news-feed-col">
               <div class="section-heading">
                 <h3>Latest Wire &amp; Community Stream</h3>
@@ -1460,12 +1574,12 @@
       </form>
     </dialog>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="config.js?v=21"></script>
-    <script src="parsers.js?v=21"></script>
-    <script src="storage.js?v=21"></script>
-    <script src="ai.js?v=21"></script>
-    <script src="news.js?v=21"></script>
-    <script src="app.js?v=21"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script defer src="config.js?v=22"></script>
+    <script defer src="parsers.js?v=22"></script>
+    <script defer src="storage.js?v=22"></script>
+    <script defer src="ai.js?v=22"></script>
+    <script defer src="news.js?v=22"></script>
+    <script defer src="app.js?v=22"></script>
   </body>
 </html>

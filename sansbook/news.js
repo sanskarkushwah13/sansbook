@@ -145,11 +145,11 @@
     }
   }
 
-  async function fetchOpenAlex(searchTerm, topic) {
+  async function fetchOpenAlex(searchTerm, topic, page = 1) {
     const today = new Date().toISOString().slice(0, 10);
     const rawQ = searchTerm ? searchTerm.replace(/\s+OR\s+/gi, "|") : (TOPIC_QUERIES[topic] || TOPIC_QUERIES.all).openalex;
     const filter = `title_and_abstract.search:${rawQ},has_abstract:true,to_publication_date:${today}`;
-    const url = `https://api.openalex.org/works?filter=${encodeURIComponent(filter)}&sort=publication_date:desc&per-page=8`;
+    const url = `https://api.openalex.org/works?filter=${encodeURIComponent(filter)}&sort=publication_date:desc&per-page=8&page=${Math.max(1, page)}`;
     const data = await fetchJsonWithTimeout(url);
     const rows = Array.isArray(data.results) ? data.results : [];
     return rows.map((w) => {
@@ -181,10 +181,11 @@
     });
   }
 
-  async function fetchCrossref(searchTerm, topic) {
+  async function fetchCrossref(searchTerm, topic, page = 1) {
     const today = new Date().toISOString().slice(0, 10);
     const q = searchTerm || (TOPIC_QUERIES[topic] || TOPIC_QUERIES.all).crossref;
-    const url = `https://api.crossref.org/works?query=${encodeURIComponent(q)}&sort=published&order=desc&rows=8&filter=from-pub-date:2025-01-01,until-pub-date:${today},has-abstract:true`;
+    const offset = Math.max(0, (page - 1) * 8);
+    const url = `https://api.crossref.org/works?query=${encodeURIComponent(q)}&sort=published&order=desc&rows=8&offset=${offset}&filter=from-pub-date:2025-01-01,until-pub-date:${today},has-abstract:true`;
     const data = await fetchJsonWithTimeout(url);
     const rows = (data?.message?.items || []).filter((w) => {
       const t = stripTags((Array.isArray(w.title) ? w.title[0] : w.title) || "");
@@ -251,9 +252,9 @@
     });
   }
 
-  async function fetchHackerNews(searchTerm, topic) {
+  async function fetchHackerNews(searchTerm, topic, page = 1) {
     const q = searchTerm || (TOPIC_QUERIES[topic] || TOPIC_QUERIES.all).hn;
-    const url = `https://hn.algolia.com/api/v1/search_by_date?tags=story&query=${encodeURIComponent(q)}&hitsPerPage=8`;
+    const url = `https://hn.algolia.com/api/v1/search_by_date?tags=story&query=${encodeURIComponent(q)}&hitsPerPage=8&page=${Math.max(0, page - 1)}`;
     const data = await fetchJsonWithTimeout(url);
     const hits = Array.isArray(data.hits) ? data.hits : [];
     return hits
@@ -291,9 +292,9 @@
       });
   }
 
-  async function fetchDevTo(searchTerm, topic) {
+  async function fetchDevTo(searchTerm, topic, page = 1) {
     const tag = searchTerm ? encodeURIComponent(searchTerm.split(/\s+/)[0].toLowerCase()) : encodeURIComponent((TOPIC_QUERIES[topic] || TOPIC_QUERIES.all).devto);
-    const url = `https://dev.to/api/articles?tag=${tag}&per_page=6`;
+    const url = `https://dev.to/api/articles?tag=${tag}&per_page=6&page=${Math.max(1, page)}`;
     const rows = await fetchJsonWithTimeout(url);
     if (!Array.isArray(rows)) return [];
     return rows.map((a) => {
@@ -352,15 +353,16 @@
     });
   }
 
-  async function fetchAllFeeds({ query = "", topic = "all", hasLocalApi = false } = {}) {
+  async function fetchAllFeeds({ query = "", topic = "all", hasLocalApi = false, page = 1 } = {}) {
     const cleanQ = String(query || "").trim();
     const wosKey = getWosKey();
+    const safePage = Math.max(1, Number(page) || 1);
 
     const jobs = [
-      { key: "openalex", label: "OpenAlex (Scholar Index)", fn: () => fetchOpenAlex(cleanQ, topic) },
-      { key: "crossref", label: "Crossref (DOI Journals)", fn: () => fetchCrossref(cleanQ, topic) },
-      { key: "hn", label: "Hacker News (Tech Pulse)", fn: () => fetchHackerNews(cleanQ, topic) },
-      { key: "devto", label: "DEV.to (Tech Blogs)", fn: () => fetchDevTo(cleanQ, topic) }
+      { key: "openalex", label: "OpenAlex (Scholar Index)", fn: () => fetchOpenAlex(cleanQ, topic, safePage) },
+      { key: "crossref", label: "Crossref (DOI Journals)", fn: () => fetchCrossref(cleanQ, topic, safePage) },
+      { key: "hn", label: "Hacker News (Tech Pulse)", fn: () => fetchHackerNews(cleanQ, topic, safePage) },
+      { key: "devto", label: "DEV.to (Tech Blogs)", fn: () => fetchDevTo(cleanQ, topic, safePage) }
     ];
 
     if (hasLocalApi) {
